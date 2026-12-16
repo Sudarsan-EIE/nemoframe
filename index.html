@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ff5c96">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Our Frame">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Our Frame</title>
+<style>
+@font-face{font-family:Poppins;font-weight:400;src:url(fonts/poppins-Regular.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Poppins;font-weight:500;src:url(fonts/poppins-Medium.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Poppins;font-weight:700;src:url(fonts/poppins-Bold.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Caveat;font-weight:700;src:url(fonts/caveat.woff2) format("woff2");font-display:swap}
+:root{--pink:#ff5c96;--deep:#e2407e;--plum:#5a2850;--mauve:#9b7b96;--soft:#fff0f6;--paper:#fffaf3;--line:#f6dbe7}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{font-family:Poppins,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--plum);min-height:100vh;
+ background:linear-gradient(165deg,#ffd6e6 0%,#f6dcff 52%,#d9cbff 100%) fixed}
+.sky{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.sky i{position:absolute;bottom:-40px;color:#fff;opacity:.5;font-style:normal;animation:up linear infinite}
+@keyframes up{to{transform:translateY(-115vh) rotate(25deg)}}
+.wrap{position:relative;z-index:1;max-width:520px;margin:auto;padding:calc(18px + env(safe-area-inset-top)) 16px 48px}
+header{text-align:center;margin-bottom:16px}
+h1{font-size:30px;font-weight:700;margin:4px 0 6px;letter-spacing:.3px}
+h1 b{color:var(--pink)}
+h2{font-size:19px;margin:0 0 10px}
+.pill{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.75);border-radius:999px;padding:7px 14px;
+ font-size:13.5px;font-weight:500;box-shadow:0 4px 14px rgba(90,40,80,.10)}
+.pill i{width:9px;height:9px;border-radius:50%;background:#b9a7b6;flex:none}
+.pill.green i{background:#2ec27e;box-shadow:0 0 0 4px rgba(46,194,126,.18)}
+.pill.plum i{background:#8d6bd8;box-shadow:0 0 0 4px rgba(141,107,216,.18)}
+.sub{font-size:12.5px;opacity:.7;margin-top:6px;min-height:16px}
+.card{background:rgba(255,255,255,.84);border-radius:24px;padding:16px;margin-bottom:14px;box-shadow:0 8px 28px rgba(90,40,80,.12);
+ -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.btn{display:block;width:100%;padding:16px;border:0;border-radius:18px;background:var(--pink);color:#fff;font:700 18px Poppins,sans-serif;
+ box-shadow:0 6px 16px rgba(255,92,150,.35);cursor:pointer}
+.btn:disabled{opacity:.55}
+.btn:active,.chip:active,.duo button:active,.stk button:active{transform:scale(.97)}
+.btn.ghost{background:var(--soft);color:var(--deep);box-shadow:none;font-size:15px;padding:13px}
+.letter{background:var(--paper);border-radius:18px;padding:12px 14px 10px;position:relative;
+ background-image:repeating-linear-gradient(transparent 0 33px,var(--line) 33px 34px);background-position:0 6px;box-shadow:inset 0 0 0 1px #f5e3ea}
+.letter textarea{width:100%;border:0;background:transparent;resize:none;font:700 26px/34px Caveat,cursive;color:#4a2a44;outline:none;
+ min-height:136px;padding:0}
+.letter textarea::placeholder{color:#c7a9bd}
+.meta{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mauve);margin-top:4px}
+.stk{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;padding:10px 0 4px}
+.stk button{aspect-ratio:1;min-width:0;border-radius:12px;border:0;background:var(--soft);font-size:20px;cursor:pointer;padding:0}
+.stk button.on{background:#fff;box-shadow:0 0 0 2px var(--pink)}
+.stk button.auto{font:600 10.5px Poppins,sans-serif;color:var(--deep)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px}
+.chip{border:0;background:var(--soft);color:var(--plum);border-radius:999px;padding:7px 12px;font:500 13px Poppins,sans-serif;cursor:pointer}
+.chip.on{background:var(--pink);color:#fff}
+.inp{width:100%;border:0;border-radius:14px;background:var(--soft);padding:13px 14px;font:500 15px Poppins,sans-serif;color:var(--plum);
+ margin:10px 0;outline:none}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.duo button{border:0;border-radius:20px;padding:16px 10px;background:rgba(255,255,255,.84);color:var(--plum);font:700 16px Poppins,sans-serif;
+ box-shadow:0 8px 24px rgba(90,40,80,.12);cursor:pointer}
+.duo button span{display:block;font-size:26px;margin-bottom:2px}
+canvas#pv{width:100%;aspect-ratio:3/2;border-radius:14px;display:block;background:#2a1424}
+.seg{display:flex;gap:6px;margin-top:10px;background:var(--soft);padding:5px;border-radius:14px}
+.seg button{flex:1;border:0;background:transparent;padding:9px 4px;border-radius:10px;font:500 14px Poppins,sans-serif;color:var(--plum);cursor:pointer}
+.seg button.on{background:#fff;font-weight:700;box-shadow:0 2px 8px rgba(90,40,80,.12)}
+.bar{height:8px;background:var(--soft);border-radius:6px;overflow:hidden;margin-top:12px;display:none}
+.bar div{height:100%;width:0;background:var(--pink);transition:width .2s}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.lbl{font-size:13px;font-weight:600;margin:14px 0 6px}
+input[type=range]{width:100%;accent-color:var(--pink)}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #f6e4ec}
+.hist li:first-child{border-top:0}
+.ico{flex:none;width:42px;height:42px;border-radius:12px;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:20px;overflow:hidden}
+.ico img{width:100%;height:100%;object-fit:cover}
+.hb{flex:1;min-width:0}
+.ht{font:700 19px/1.15 Caveat,cursive;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hs{font-size:12px;color:var(--mauve);margin-top:2px}
+.hs b{font-weight:600;color:var(--plum)}
+.hs b.good{color:#1f9d63}.hs b.love{color:var(--deep)}.hs b.bad{color:#c2410c}
+.again{border:0;background:var(--soft);color:var(--deep);border-radius:10px;padding:6px 10px;font:600 12px Poppins,sans-serif;flex:none;cursor:pointer}
+.empty{text-align:center;color:var(--mauve);font-size:13px;padding:8px 0}
+.foot{text-align:center;font-size:12px;color:var(--mauve);margin-top:18px;line-height:1.6}
+.foot button{border:0;background:none;color:var(--mauve);text-decoration:underline;font:500 12px Poppins,sans-serif;cursor:pointer}
+.warn{background:#fff7e6;color:#8a5a00;border-radius:14px;padding:10px 12px;font-size:12.5px;margin-top:10px}
+#toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translate(-50%,140%);background:#4a2a44;color:#fff;
+ padding:12px 18px;border-radius:16px;font-size:14px;max-width:88vw;box-shadow:0 10px 30px rgba(0,0,0,.25);transition:transform .35s;z-index:9;text-align:center}
+#toast.show{transform:translate(-50%,0)}
+.pop{position:fixed;font-size:26px;pointer-events:none;z-index:8;animation:pop 1.6s ease-out forwards}
+@keyframes pop{0%{transform:translate(0,0) scale(.4);opacity:0}15%{opacity:1}100%{transform:translate(var(--dx),-220px) scale(1.1);opacity:0}}
+ol{padding-left:20px;margin:6px 0 12px;line-height:1.6;font-size:14.5px}
+.hint{font-size:12.5px;color:var(--mauve);margin-top:10px;text-align:center}
+.install{display:none}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="sky" id="sky"></div>
+<main class="wrap">
+ <header>
+  <h1>Our Frame <b>&#9829;</b></h1>
+  <div class="pill" id="pill"><i></i><span>Not paired yet</span></div>
+  <div class="sub" id="subline"></div>
+ </header>
+
+ <section id="pair" hidden>
+  <div class="card">
+   <h2>Pair with the frame</h2>
+   <ol>
+    <li>On the frame: <b>Settings &rsaquo; Connect phone &rsaquo; Anywhere</b></li>
+    <li>Scan the QR code with this phone's camera</li>
+   </ol>
+   <div class="lbl">Or type the key shown on the frame</div>
+   <input id="keyIn" class="inp" placeholder="ABCDE-FGHIJ-KLMNO-PQRST-UVWXY-Z" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false">
+   <button class="btn" id="pairBtn">Pair</button>
+   <div class="hint">The key stays on this phone. Every message is locked here and unlocked only on the frame.</div>
+  </div>
+ </section>
+
+ <section id="app" hidden>
+  <div class="card">
+   <div class="letter">
+    <textarea id="txt" maxlength="180" placeholder="Write a love note..."></textarea>
+    <div class="meta"><span id="sig">- your love</span><span id="count">0 / 180</span></div>
+   </div>
+   <div class="stk" id="stk"></div>
+   <div class="chips" id="phr"></div>
+   <input id="from" class="inp" placeholder="Your name on the note (optional)" maxlength="22" autocomplete="off">
+   <button class="btn" id="sendNote">Send to the frame &#128140;</button>
+  </div>
+
+  <div class="duo">
+   <button id="burst"><span>&#128149;</span>Heart burst</button>
+   <button id="photoBtn"><span>&#128248;</span>Send a photo</button>
+  </div>
+
+  <div class="card" id="photoCard" hidden>
+   <div class="row"><h2 style="margin:0">Photo for the frame</h2><button class="again" id="photoX">Close</button></div>
+   <canvas id="pv" width="480" height="320" style="margin-top:10px"></canvas>
+   <div class="seg" id="fit"><button data-f="auto" class="on">Auto</button><button data-f="fill">Fill screen</button><button data-f="whole">Whole photo</button></div>
+   <input id="cap" class="inp" placeholder="Add a few words (optional)" maxlength="180" autocomplete="off">
+   <button class="btn" id="sendPhoto">Send the photo &#128248;</button>
+   <div class="bar" id="pbar"><div></div></div>
+  </div>
+
+  <div class="card">
+   <div class="row"><h2 style="margin:0">The frame</h2><span class="hs" id="unread"></span></div>
+   <div class="seg" id="sleepSeg"><button data-c="wake">&#9728;&#65039; Wake up</button><button data-c="sleep">&#127769; Sleep</button></div>
+   <div class="lbl">Brightness</div>
+   <input type="range" id="light" min="0" max="5" step="1" value="3">
+   <div class="lbl">Theme</div>
+   <div class="chips" id="themes"><span class="hs">Shown when the frame answers</span></div>
+  </div>
+
+  <div class="card">
+   <div class="row"><h2 style="margin:0">Sent</h2><span class="hs">&#10003; sent &middot; &#10003;&#10003; on the frame &middot; &#10084;&#65039; read</span></div>
+   <div id="offwarn" class="warn" hidden></div>
+   <ul class="hist" id="hist"></ul>
+  </div>
+
+  <div class="card install" id="install">
+   <div class="row"><span style="font-size:14px" id="installText">Add Our Frame to your home screen, so it opens like an app.</span>
+   <button class="again" id="installBtn">Add</button></div>
+  </div>
+
+  <div class="foot">
+   Locked on this phone, unlocked only on the frame.<br>
+   Messages travel through the free relay ntfy.sh and wait there about 12 hours if the frame is offline.<br>
+   <button id="unpair">Unpair this phone</button>
+  </div>
+ </section>
+</main>
+<div id="toast"></div>
+<input type="file" id="file" accept="image/*" hidden>
+<script src="nfcrypto.js"></script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const qs = new URLSearchParams(location.search);
+if (qs.get('relay')) sessionStorage.setItem('nf.relay', qs.get('relay'));
+const RELAY = (sessionStorage.getItem('nf.relay') || 'https://ntfy.sh').replace(/\/$/, '');
+const STICKERS = [[0, 'auto'], [1, '❤️'], [2, '⭐'], [3, '🌙'], [4, '🌸'], [5, '🐾'], [6, '🐱'], [7, '🤗']];
+const PHRASES = ['Good morning, my love', 'I miss you so much', 'Thinking of you', 'Love you to the moon and back',
+  'Sleep well, sweet dreams', 'You make every day better', "Can't wait to see you", 'Happy birthday, my love!'];
+let K = null, last = null, es = null, herName = 'her', sticker = 0, fit = 'auto', img = null;
+let hist = [];
+try { hist = JSON.parse(localStorage.getItem('nf.hist') || '[]'); } catch (e) { hist = []; }
+const saveHist = () => { hist = hist.slice(0, 40); localStorage.setItem('nf.hist', JSON.stringify(hist)); };
+
+// ---------------------------------------------------------------- little things
+function toast(t, ms) {
+  const el = $('toast'); el.textContent = t; el.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), ms || 2600);
+}
+function hearts(n, x, y) {
+  for (let i = 0; i < n; i++) {
+    const h = document.createElement('div'); h.className = 'pop';
+    h.textContent = ['💗', '💖', '❤️', '💕'][i % 4];
+    h.style.left = (x ?? innerWidth / 2) - 13 + (Math.random() - .5) * 60 + 'px';
+    h.style.top = (y ?? innerHeight * .6) + 'px';
+    h.style.setProperty('--dx', (Math.random() - .5) * 160 + 'px');
+    h.style.animationDelay = i * 70 + 'ms';
+    document.body.appendChild(h); setTimeout(() => h.remove(), 2400);
+  }
+}
+(function sky() {
+  const s = $('sky');
+  for (let i = 0; i < 12; i++) {
+    const h = document.createElement('i'); h.textContent = '♥';
+    h.style.left = Math.random() * 100 + '%'; h.style.fontSize = 10 + Math.random() * 18 + 'px';
+    h.style.animationDuration = 14 + Math.random() * 16 + 's'; h.style.animationDelay = -Math.random() * 30 + 's';
+    s.appendChild(h);
+  }
+})();
+function ago(sec) {
+  if (sec < 60) return 'just now';
+  if (sec < 3600) return Math.round(sec / 60) + ' min ago';
+  if (sec < 86400) return Math.round(sec / 3600) + ' h ago';
+  return Math.round(sec / 86400) + ' days ago';
+}
+function newId() {
+  const r = crypto.getRandomValues(new Uint32Array(2));
+  return (r[0] & 0xff) * 4294967296 + r[1] + 1;
+}
+
+// ---------------------------------------------------------------- pairing
+function takeKeyFromLink() {
+  const m = location.hash.match(/k=([A-Za-z2-7]{26})/);
+  if (!m) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  const k = m[1].toUpperCase(), old = localStorage.getItem('nf.key');
+  if (old === k) return;
+  if (old && !confirm('Pair this phone with this frame? It replaces the frame it was paired with.')) return;
+  localStorage.setItem('nf.key', k);
+  localStorage.removeItem('nf.last'); localStorage.removeItem('nf.hist'); hist = [];
+  sessionStorage.setItem('nf.justPaired', '1');
+}
+async function start() {
+  takeKeyFromLink();
+  const k = localStorage.getItem('nf.key');
+  const raw = k && NF.unb32(k);
+  if (!raw || raw.length !== 16) { $('pair').hidden = false; $('app').hidden = true; return; }
+  K = await NF.derive(raw);
+  $('pair').hidden = true; $('app').hidden = false;
+  if (sessionStorage.getItem('nf.justPaired')) { sessionStorage.removeItem('nf.justPaired'); toast('Paired with the frame 💞', 3200); hearts(10); }
+  try { last = JSON.parse(localStorage.getItem('nf.last') || 'null'); } catch (e) { last = null; }
+  applyStatus(); renderHist();
+  fetchLatest(); listen(); ping();
+}
+$('pairBtn').onclick = () => {
+  const v = $('keyIn').value.replace(/[\s-]/g, '');
+  const raw = NF.unb32(v);
+  if (!raw || raw.length !== 16 || v.length !== 26) { toast('That key does not look right - it has 26 letters and numbers'); return; }
+  localStorage.setItem('nf.key', v.toUpperCase().replace(/0/g, 'O').replace(/1/g, 'I').replace(/8/g, 'B'));
+  localStorage.removeItem('nf.last'); localStorage.removeItem('nf.hist'); hist = [];
+  sessionStorage.setItem('nf.justPaired', '1');
+  start();
+};
+$('unpair').onclick = () => {
+  if (!confirm('Unpair this phone? You can pair again by scanning the QR code on the frame.')) return;
+  ['nf.key', 'nf.hist', 'nf.last', 'nf.ping'].forEach((k) => localStorage.removeItem(k));
+  location.reload();
+};
+
+// ---------------------------------------------------------------- talking to the relay
+async function send(obj) {
+  const box = await NF.seal(K.inEnc, K.inMac, JSON.stringify(obj));
+  let r;
+  try { r = await fetch(RELAY + '/' + K.topicIn, { method: 'POST', body: NF.b64(box, true) }); }
+  catch (e) { throw new Error('No internet connection'); }
+  if (!r.ok) throw new Error(r.status === 429 ? 'The relay is busy (too many messages today) - try later' : 'The relay said ' + r.status);
+  return r.json();
+}
+async function openStatus(m) {
+  if (!m || m.event !== 'message' || !m.message) return;
+  let box;
+  try { box = NF.unb64(m.message); } catch (e) { return; }
+  const p = await NF.open(K.outEnc, K.outMac, box);
+  if (!p) return;
+  let st;
+  try { st = JSON.parse(new TextDecoder().decode(p)); } catch (e) { return; }
+  if (st.t !== 'st' || (last && m.time < last.time)) return;
+  last = { st, time: m.time };
+  localStorage.setItem('nf.last', JSON.stringify(last));
+  applyStatus();
+}
+async function fetchLatest() {
+  try {
+    const r = await fetch(RELAY + '/' + K.topicOut + '/json?poll=1&since=latest', { cache: 'no-store' });
+    for (const line of (await r.text()).split('\n')) if (line.trim()) await openStatus(JSON.parse(line));
+  } catch (e) {}
+}
+function listen() {
+  if (es) es.close();
+  es = new EventSource(RELAY + '/' + K.topicOut + '/sse');
+  es.onmessage = (e) => { try { openStatus(JSON.parse(e.data)); } catch (x) {} };
+  es.onopen = () => fetchLatest();
+}
+async function ping(force) {
+  const t = +localStorage.getItem('nf.ping') || 0;
+  if (!force && Date.now() - t < 60000) return;
+  localStorage.setItem('nf.ping', Date.now());
+  try { await send({ t: 'ping', ts: Date.now() }); } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && K) { fetchLatest(); ping(); if (!es || es.readyState === 2) listen(); } });
+setInterval(() => K && applyStatus(), 30000);
+
+// ---------------------------------------------------------------- what the frame says
+const RANK = { sending: 0, error: 0, sent: 1, got: 2, failed: 2, read: 3, heart: 4 };
+function applyStatus() {
+  const pill = $('pill');
+  let cls = '', txt = 'Waiting for the frame...', sub = '';
+  const offw = $('offwarn');
+  offw.hidden = true;
+  if (last) {
+    const st = last.st, age = Date.now() / 1000 - last.time;
+    if (st.nm) herName = st.nm;
+    if (st.off) txt = 'Turned off ' + ago(age);
+    else if (age > 35 * 60) txt = 'Last seen ' + ago(age);
+    else if (st.sl) { cls = 'plum'; txt = st.wa ? 'Asleep · notes still arrive' : 'Asleep · Wi-Fi off'; }
+    else { cls = 'green'; txt = 'Online · awake'; }
+    const online = !st.off && age <= 35 * 60 && !(st.sl && !st.wa);
+    if (!online && hist.some((h) => h.state === 'sent'))
+      { offw.hidden = false; offw.textContent = 'The frame is not online right now. Your messages wait at the relay for about 12 hours and arrive when it is back.'; }
+    $('unread').textContent = st.un ? st.un + ' unread on the frame' : '';
+    // controls
+    const lr = $('light'); lr.max = (st.lis || 6) - 1; if (document.activeElement !== lr) lr.value = st.li ?? 3;
+    [...$('sleepSeg').children].forEach((b) => b.classList.toggle('on', (b.dataset.c === 'sleep') === !!st.sl));
+    renderThemes(st);
+    // ticks
+    const it = new Map((st.it || []).map(([id, s]) => [id, s]));
+    let changed = false;
+    for (const h of hist) {
+      if (!it.has(h.id)) continue;
+      const s = it.get(h.id);
+      const ns = s & 16 ? 'failed' : s & 4 ? 'heart' : s & 2 ? 'read' : 'got';
+      if (RANK[ns] > RANK[h.state]) {
+        if (ns === 'heart' && !h.toldHeart) { h.toldHeart = true; toast('💗 ' + herName + ' sent you a heart' + (h.text ? ' for "' + h.text.slice(0, 30) + '"' : ''), 4200); hearts(14); }
+        h.state = ns; changed = true;
+      }
+    }
+    // the frame is back and still does not have something: send it once more (the frame ignores doubles)
+    if (age < 120 && online)
+      for (const h of hist)
+        if (h.state === 'sent' && !h.resent && h.obj && Date.now() - h.t > 180000) { h.resent = true; changed = true; send(h.obj).catch(() => {}); }
+    if (changed) saveHist();
+    sub = st.v ? 'Frame v' + st.v : '';
+  }
+  pill.className = 'pill ' + cls;
+  pill.querySelector('span').textContent = txt;
+  $('subline').textContent = sub;
+  renderHist();
+}
+function renderThemes(st) {
+  const box = $('themes');
+  if (!st.ths || !st.ths.length) return;
+  const key = st.ths.join('|') + '#' + st.th;
+  if (box.dataset.k === key) return;
+  box.dataset.k = key; box.innerHTML = '';
+  st.ths.forEach((n, i) => {
+    const b = document.createElement('button'); b.className = 'chip' + (i === st.th ? ' on' : ''); b.textContent = n;
+    b.onclick = () => { [...box.children].forEach((x) => x.classList.toggle('on', x === b)); control('theme', i, 'Theme: ' + n); };
+    box.appendChild(b);
+  });
+}
+
+// ---------------------------------------------------------------- history
+const ICON = { note: '💌', photo: '📸', burst: '💕' };
+function stateText(h) {
+  switch (h.state) {
+    case 'sending': return '<b>Sending...</b>';
+    case 'error': return '<b class="bad">Not sent</b> · ' + (h.err || '');
+    case 'sent': return '<b>✓ Sent</b> · waiting for the frame';
+    case 'got': return '<b class="good">✓✓ On the frame</b>';
+    case 'read': return '<b class="love">❤️ Read</b> by ' + herName;
+    case 'heart': return '<b class="love">💗 ' + herName + ' sent a heart back</b>';
+    case 'failed': return '<b class="bad">The frame could not show it</b>';
+  }
+  return '';
+}
+function renderHist() {
+  const ul = $('hist');
+  if (!hist.length) { ul.innerHTML = '<li class="empty" style="display:block">Nothing sent yet - write your first note above.</li>'; return; }
+  ul.innerHTML = '';
+  for (const h of hist) {
+    const li = document.createElement('li');
+    const ico = document.createElement('div'); ico.className = 'ico';
+    if (h.thumb) { const im = document.createElement('img'); im.src = h.thumb; ico.appendChild(im); }
+    else ico.textContent = h.kind === 'note' && h.sticker ? STICKERS[h.sticker][1] : ICON[h.kind] || '✨';
+    const body = document.createElement('div'); body.className = 'hb';
+    const t = document.createElement('div'); t.className = 'ht';
+    t.textContent = h.text || (h.kind === 'photo' ? 'A photo' : h.kind === 'burst' ? 'Heart burst' : 'A sticker');
+    const s = document.createElement('div'); s.className = 'hs';
+    s.innerHTML = stateText(h) + ' · ' + ago((Date.now() - h.t) / 1000);
+    body.append(t, s); li.append(ico, body);
+    if ((h.state === 'error' || (h.state === 'sent' && Date.now() - h.t > 300000)) && h.obj) {
+      const a = document.createElement('button'); a.className = 'again'; a.textContent = 'Send again';
+      a.onclick = () => resend(h); li.appendChild(a);
+    }
+    ul.appendChild(li);
+  }
+}
+async function resend(h) {
+  h.state = 'sending'; renderHist();
+  try { await send(h.obj); h.state = 'sent'; h.t = Date.now(); } catch (e) { h.state = 'error'; h.err = e.message; toast(e.message); }
+  saveHist(); renderHist();
+}
+async function sendItem(h) {
+  hist.unshift(h); saveHist(); renderHist();
+  try { await send(h.obj); h.state = 'sent'; } catch (e) { h.state = 'error'; h.err = e.message; toast(e.message); }
+  saveHist(); renderHist();
+  return h.state === 'sent';
+}
+
+// ---------------------------------------------------------------- love note
+const stk = $('stk');
+STICKERS.forEach(([n, e]) => {
+  const b = document.createElement('button'); b.textContent = n ? e : 'Auto'; if (!n) b.className = 'auto on';
+  b.onclick = () => { sticker = n; [...stk.children].forEach((x) => x.classList.toggle('on', x === b)); };
+  stk.appendChild(b);
+});
+PHRASES.forEach((p) => {
+  const b = document.createElement('button'); b.className = 'chip'; b.textContent = p;
+  b.onclick = () => { const t = $('txt'); t.value = (t.value ? t.value.trimEnd() + ' ' : '') + p; t.dispatchEvent(new Event('input')); };
+  $('phr').appendChild(b);
+});
+$('txt').oninput = () => { $('count').textContent = $('txt').value.length + ' / 180'; };
+$('from').value = localStorage.getItem('nf.from') || '';
+const sig = () => { $('sig').textContent = '- ' + ($('from').value.trim() || 'your love'); };
+$('from').oninput = sig; sig();
+$('sendNote').onclick = async (ev) => {
+  const x = $('txt').value.trim();
+  if (!x && !sticker) { toast('Write something sweet first 💌'); return; }
+  const f = $('from').value.trim();
+  localStorage.setItem('nf.from', f);
+  const id = newId();
+  const h = { id, kind: 'note', text: x, sticker, t: Date.now(), state: 'sending', obj: { t: 'note', id, x, f, k: sticker, ts: Date.now() } };
+  $('sendNote').disabled = true;
+  if (await sendItem(h)) { $('txt').value = ''; $('count').textContent = '0 / 180'; hearts(8, ev.clientX, ev.clientY); toast('Sent 💌'); }
+  $('sendNote').disabled = false;
+};
+$('burst').onclick = async (ev) => {
+  const id = newId();
+  hearts(12, ev.clientX, ev.clientY);
+  if (await sendItem({ id, kind: 'burst', text: '', t: Date.now(), state: 'sending', obj: { t: 'burst', id } })) toast('Hearts are on their way 💕');
+};
+
+// ---------------------------------------------------------------- controls
+async function control(c, n, label) {
+  try { await send({ t: 'ctl', id: newId(), c, n }); toast(label + ' ✓'); }
+  catch (e) { toast(e.message); }
+  setTimeout(() => ping(true), 4000);
+}
+[...$('sleepSeg').children].forEach((b) => b.onclick = () => {
+  [...$('sleepSeg').children].forEach((x) => x.classList.toggle('on', x === b));
+  control(b.dataset.c, 0, b.dataset.c === 'sleep' ? 'Asked the frame to sleep' : 'Asked the frame to wake up');
+});
+$('light').onchange = (e) => control('light', +e.target.value, 'Brightness ' + (+e.target.value + 1));
+
+// ---------------------------------------------------------------- photo
+$('photoBtn').onclick = () => $('file').click();
+$('photoX').onclick = () => { $('photoCard').hidden = true; img = null; };
+$('file').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try {
+    img = await createImageBitmap(f, { imageOrientation: 'from-image' });
+  } catch (x) {
+    img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = URL.createObjectURL(f); }).catch(() => null);
+  }
+  if (!img) { toast('That photo could not be opened (try a JPEG)'); return; }
+  $('photoCard').hidden = false; drawPhoto();
+  $('photoCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+};
+[...$('fit').children].forEach((b) => b.onclick = () => { fit = b.dataset.f; [...$('fit').children].forEach((x) => x.classList.toggle('on', x === b)); drawPhoto(); });
+function drawPhoto() {
+  const c = $('pv'), g = c.getContext('2d'), W = 480, H = 320;
+  const iw = img.width, ih = img.height;
+  const mode = fit === 'auto' ? (iw / ih > 1.15 ? 'fill' : 'whole') : fit;
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  if (mode === 'fill') {
+    const s = Math.max(W / iw, H / ih);
+    g.drawImage(img, (W - iw * s) / 2, (H - ih * s) / 2, iw * s, ih * s);
+  } else {                                   // the whole photo on a soft, blurred copy of itself
+    const t = document.createElement('canvas'); t.width = 24; t.height = 16;
+    const s0 = Math.max(24 / iw, 16 / ih);
+    t.getContext('2d').drawImage(img, (24 - iw * s0) / 2, (16 - ih * s0) / 2, iw * s0, ih * s0);
+    g.drawImage(t, 0, 0, W, H);
+    g.fillStyle = 'rgba(40,10,30,.18)'; g.fillRect(0, 0, W, H);
+    const s = Math.min(W / iw, H / ih);
+    g.drawImage(img, (W - iw * s) / 2, (H - ih * s) / 2, iw * s, ih * s);
+  }
+}
+function upload(bytes, onProgress) {
+  return new Promise((ok, bad) => {
+    const x = new XMLHttpRequest();
+    x.open('PUT', RELAY + '/' + K.topicIn + '?filename=p.bin');
+    x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+    x.onload = () => {
+      if (x.status !== 200) return bad(new Error(x.status === 429 ? 'The relay is busy - try later' : 'The relay said ' + x.status));
+      try { const j = JSON.parse(x.responseText); j.attachment && j.attachment.url ? ok(j.attachment.url) : bad(new Error('The relay did not keep the photo')); }
+      catch (e) { bad(e); }
+    };
+    x.onerror = () => bad(new Error('No internet connection'));
+    x.send(new Blob([bytes]));
+  });
+}
+$('sendPhoto').onclick = async () => {
+  if (!img) return;
+  const btn = $('sendPhoto'), bar = $('pbar');
+  btn.disabled = true; bar.style.display = 'block'; bar.firstChild.style.width = '4%';
+  const id = newId(), x = $('cap').value.trim(), f = $('from').value.trim();
+  const th = document.createElement('canvas'); th.width = 96; th.height = 64; th.getContext('2d').drawImage($('pv'), 0, 0, 96, 64);
+  const h = { id, kind: 'photo', text: x, t: Date.now(), state: 'sending', thumb: th.toDataURL('image/jpeg', .7) };
+  hist.unshift(h); saveHist(); renderHist();
+  try {
+    const blob = await new Promise((ok) => $('pv').toBlob(ok, 'image/jpeg', .88));
+    const box = await NF.seal(K.inEnc, K.inMac, new Uint8Array(await blob.arrayBuffer()));
+    const url = await upload(box, (p) => { bar.firstChild.style.width = Math.round(5 + p * 85) + '%'; });
+    h.obj = { t: 'photo', id, u: url, x, f };
+    await send(h.obj);
+    bar.firstChild.style.width = '100%';
+    h.state = 'sent';
+    toast('Photo sent 📸'); hearts(8);
+    $('cap').value = ''; $('photoCard').hidden = true; img = null;
+  } catch (e) { h.state = 'error'; h.err = e.message; toast(e.message); }
+  saveHist(); renderHist();
+  btn.disabled = false; setTimeout(() => { bar.style.display = 'none'; bar.firstChild.style.width = '0'; }, 600);
+};
+
+// ---------------------------------------------------------------- add to home screen
+let installEvt = null;
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; if (!standalone) $('install').style.display = 'block'; });
+$('installBtn').onclick = async () => {
+  if (installEvt) { installEvt.prompt(); installEvt = null; $('install').style.display = 'none'; }
+  else toast('In Safari: tap Share, then "Add to Home Screen"', 4000);
+};
+if (!standalone && /iPhone|iPad/.test(navigator.userAgent) && !localStorage.getItem('nf.iosHint')) {
+  $('install').style.display = 'block'; $('installText').textContent = 'Tap Share, then "Add to Home Screen" - it opens like an app.';
+  $('installBtn').textContent = 'OK'; $('installBtn').onclick = () => { localStorage.setItem('nf.iosHint', 1); $('install').style.display = 'none'; };
+}
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
+window.addEventListener('hashchange', () => { if (/k=/.test(location.hash)) start(); });   // the QR link opened in this same tab
+start();
+</script>
+</body>
+</html>
