@@ -121,6 +121,18 @@ ol{padding-left:20px;margin:6px 0 12px;line-height:1.6;font-size:14.5px}
  </section>
 
  <section id="app" hidden>
+  <div class="card" id="nethelp" hidden style="background:#fff7e6">
+   <h2 style="color:#8a5a00">This phone can't reach the relay</h2>
+   <div style="font-size:14px;line-height:1.6;color:#6b4a00">
+    <b id="netwhat"></b>
+    <ol style="margin:8px 0 10px">
+     <li>Is the phone on the frame's Wi-Fi <b>OurFrame</b>? It has no internet: turn Wi-Fi off and use mobile data (or your home Wi-Fi).</li>
+     <li>Open <a href="https://ntfy.sh/v1/health" target="_blank" rel="noopener">ntfy.sh/v1/health</a> on this phone. It should say <b>"healthy":true</b>. If it does not open, this network blocks ntfy.sh: try another network.</li>
+     <li>Ad blockers, "Private DNS" or VPN apps can block it too.</li>
+    </ol>
+   </div>
+   <button class="btn ghost" id="netretry">Check again</button>
+  </div>
   <div class="card">
    <div class="letter">
     <textarea id="txt" maxlength="180" placeholder="Write a love note..."></textarea>
@@ -249,6 +261,7 @@ async function start() {
   try { last = JSON.parse(localStorage.getItem('nf.last') || 'null'); } catch (e) { last = null; }
   applyStatus(); renderHist();
   fetchLatest(); listen(); ping();
+  relayCheck().then((h) => { if (h !== 'ok') netHelp(true, !navigator.onLine ? 'This phone is offline.' : h === 'no' ? 'Nothing came back from ntfy.sh.' : 'ntfy.sh answered ' + h + '.'); });
 }
 $('pairBtn').onclick = () => {
   const v = $('keyIn').value.replace(/[\s-]/g, '');
@@ -266,12 +279,43 @@ $('unpair').onclick = () => {
 };
 
 // ---------------------------------------------------------------- talking to the relay
+// can this phone reach the relay at all? 'ok', 'no' (nothing came back) or 'http <code>'
+async function relayCheck() {
+  try {
+    const r = await fetch(RELAY + '/v1/health', { cache: 'no-store' });
+    return r.ok ? 'ok' : 'http ' + r.status;
+  } catch (e) { return 'no'; }
+}
+function netHelp(show, what) {
+  $('nethelp').hidden = !show;
+  if (what) $('netwhat').textContent = what;
+  if (show) { const p = $('pill'); p.className = 'pill'; p.querySelector('span').textContent = "Can't reach the relay"; }
+}
+$('netretry').onclick = async () => {
+  $('netretry').textContent = 'Checking...';
+  const h = await relayCheck();
+  $('netretry').textContent = 'Check again';
+  if (h === 'ok') { netHelp(false); toast('The relay answers \u2713'); fetchLatest(); listen(); ping(true); applyStatus(); }
+  else netHelp(true, navigator.onLine ? 'Still no answer from ntfy.sh (' + h + ').' : 'This phone is offline.');
+};
 async function send(obj) {
-  const box = await NF.seal(K.inEnc, K.inMac, JSON.stringify(obj));
+  const body = NF.b64(await NF.seal(K.inEnc, K.inMac, JSON.stringify(obj)), true);
   let r;
-  try { r = await fetch(RELAY + '/' + K.topicIn, { method: 'POST', body: NF.b64(box, true) }); }
-  catch (e) { throw new Error('No internet connection'); }
+  try { r = await fetch(RELAY + '/' + K.topicIn, { method: 'POST', body }); }
+  catch (e) {
+    if (!navigator.onLine) { netHelp(true, 'This phone is offline.'); throw new Error('This phone is offline'); }
+    const h = await relayCheck();
+    if (h === 'ok') {
+      // the relay answers; only this request was refused by the browser: send it without reading the answer
+      // (the ticks from the frame still show when it arrives)
+      try { await fetch(RELAY + '/' + K.topicIn, { method: 'POST', body, mode: 'no-cors' }); return { blind: true }; } catch (e2) {}
+      throw new Error('The browser stopped the message (' + e.message + ')');
+    }
+    netHelp(true, h === 'no' ? 'Nothing came back from ntfy.sh.' : 'ntfy.sh answered ' + h + '.');
+    throw new Error("Can't reach ntfy.sh from this phone");
+  }
   if (!r.ok) throw new Error(r.status === 429 ? 'The relay is busy (too many messages today) - try later' : 'The relay said ' + r.status);
+  netHelp(false);
   return r.json();
 }
 async function openStatus(m) {
@@ -504,7 +548,11 @@ function upload(bytes, onProgress) {
       try { const j = JSON.parse(x.responseText); j.attachment && j.attachment.url ? ok(j.attachment.url) : bad(new Error('The relay did not keep the photo')); }
       catch (e) { bad(e); }
     };
-    x.onerror = () => bad(new Error('No internet connection'));
+    x.onerror = async () => {
+      const h = await relayCheck();
+      if (h !== 'ok') netHelp(true, 'Nothing came back from ntfy.sh.');
+      bad(new Error(h === 'ok' ? 'The browser stopped the photo upload' : "Can't reach ntfy.sh from this phone"));
+    };
     x.send(new Blob([bytes]));
   });
 }
