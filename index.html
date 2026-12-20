@@ -122,16 +122,16 @@ ol{padding-left:20px;margin:6px 0 12px;line-height:1.6;font-size:14.5px}
 
  <section id="app" hidden>
   <div class="card" id="nethelp" hidden style="background:#fff7e6">
-   <h2 style="color:#8a5a00">This phone can't reach the relay</h2>
+   <h2 style="color:#8a5a00">This phone can't reach the relays</h2>
    <div style="font-size:14px;line-height:1.6;color:#6b4a00">
     <b id="netwhat"></b>
     <ol style="margin:8px 0 10px">
      <li>Is the phone on the frame's Wi-Fi <b>OurFrame</b>? It has no internet: turn Wi-Fi off and use mobile data (or your home Wi-Fi).</li>
-     <li>Open <a href="https://ntfy.sh/v1/health" target="_blank" rel="noopener">ntfy.sh/v1/health</a> on this phone. It should say <b>"healthy":true</b>. If it does not open, this network blocks ntfy.sh: try another network.</li>
+     <li>The two relays: <span id="relaylist">checking...</span>. If both say "cannot connect", this network blocks them: try mobile data or another Wi-Fi.</li>
      <li>Ad blockers, "Private DNS" or VPN apps can block it too.</li>
     </ol>
    </div>
-   <button class="btn ghost" id="netretry">Check again</button>
+   <button class="btn ghost" id="netretry">Try again</button>
   </div>
   <div class="card">
    <div class="letter">
@@ -180,7 +180,7 @@ ol{padding-left:20px;margin:6px 0 12px;line-height:1.6;font-size:14.5px}
 
   <div class="foot">
    Locked on this phone, unlocked only on the frame.<br>
-   Messages travel through the free relay ntfy.sh and wait there about 12 hours if the frame is offline.<br>
+   Messages travel through two free relays at once (HiveMQ and EMQX): if one is down, the other carries them.<br>
    <button id="unpair">Unpair this phone</button>
   </div>
  </section>
@@ -192,12 +192,17 @@ ol{padding-left:20px;margin:6px 0 12px;line-height:1.6;font-size:14.5px}
 'use strict';
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
-if (qs.get('relay')) sessionStorage.setItem('nf.relay', qs.get('relay'));
-const RELAY = (sessionStorage.getItem('nf.relay') || 'https://ntfy.sh').replace(/\/$/, '');
+if (qs.get('relays')) sessionStorage.setItem('nf.relays', qs.get('relays'));
+// the two relays (a test on a PC can give its own: ?relays=ws://127.0.0.1:18081,ws://127.0.0.1:18082)
+const RELAYS = (() => {
+  const names = ['HiveMQ', 'EMQX'], custom = sessionStorage.getItem('nf.relays');
+  if (custom) return custom.split(',').map((u, i) => ({ name: names[i] || 'Relay ' + (i + 1), url: u }));
+  return [{ name: 'HiveMQ', url: 'wss://broker.hivemq.com:8884/mqtt' }, { name: 'EMQX', url: 'wss://broker.emqx.io:8084/mqtt' }];
+})();
 const STICKERS = [[0, 'auto'], [1, '❤️'], [2, '⭐'], [3, '🌙'], [4, '🌸'], [5, '🐾'], [6, '🐱'], [7, '🤗']];
 const PHRASES = ['Good morning, my love', 'I miss you so much', 'Thinking of you', 'Love you to the moon and back',
   'Sleep well, sweet dreams', 'You make every day better', "Can't wait to see you", 'Happy birthday, my love!'];
-let K = null, last = null, es = null, herName = 'her', sticker = 0, fit = 'auto', img = null;
+let K = null, last = null, herName = 'her', sticker = 0, fit = 'auto', img = null;
 let hist = [];
 try { hist = JSON.parse(localStorage.getItem('nf.hist') || '[]'); } catch (e) { hist = []; }
 const saveHist = () => { hist = hist.slice(0, 40); localStorage.setItem('nf.hist', JSON.stringify(hist)); };
@@ -256,12 +261,12 @@ async function start() {
   const raw = k && NF.unb32(k);
   if (!raw || raw.length !== 16) { $('pair').hidden = false; $('app').hidden = true; return; }
   K = await NF.derive(raw);
+  K.mqIn = 'nemoframe/' + K.topicIn; K.mqOut = 'nemoframe/' + K.topicOut;
   $('pair').hidden = true; $('app').hidden = false;
   if (sessionStorage.getItem('nf.justPaired')) { sessionStorage.removeItem('nf.justPaired'); toast('Paired with the frame 💞', 3200); hearts(10); }
   try { last = JSON.parse(localStorage.getItem('nf.last') || 'null'); } catch (e) { last = null; }
   applyStatus(); renderHist();
-  fetchLatest(); listen(); ping();
-  relayCheck().then((h) => { if (h !== 'ok') netHelp(true, !navigator.onLine ? 'This phone is offline.' : h === 'no' ? 'Nothing came back from ntfy.sh.' : 'ntfy.sh answered ' + h + '.'); });
+  connectRelays();
 }
 $('pairBtn').onclick = () => {
   const v = $('keyIn').value.replace(/[\s-]/g, '');
@@ -278,78 +283,185 @@ $('unpair').onclick = () => {
   location.reload();
 };
 
-// ---------------------------------------------------------------- talking to the relay
-// can this phone reach the relay at all? 'ok', 'no' (nothing came back) or 'http <code>'
-async function relayCheck() {
-  try {
-    const r = await fetch(RELAY + '/v1/health', { cache: 'no-store' });
-    return r.ok ? 'ok' : 'http ' + r.status;
-  } catch (e) { return 'no'; }
+// ---------------------------------------------------------------- talking to the relays (v2.5)
+// Two public MQTT relays at the same time. Everything is sent to both; the frame uses whichever copy
+// comes first. If one relay is down or blocked on this network, the other one carries everything.
+class Relay {
+  constructor(i, name, url) { this.i = i; this.name = name; this.url = url; this.ws = null; this.ready = false; this.pid = 1;
+    this.wait = {}; this.buf = new Uint8Array(0); this.gen = 0; this.tries = 0; this.state = 'connecting'; this.lastRx = 0; }
+  start() {
+    this.stop();
+    if (!K) return;
+    const gen = ++this.gen;
+    this.state = 'connecting'; relaysChanged();
+    let ws;
+    try { ws = new WebSocket(this.url, ['mqtt']); } catch (e) { this.closed(gen, false); return; }
+    this.ws = ws; ws.binaryType = 'arraybuffer';
+    const giveUp = setTimeout(() => { if (gen === this.gen && !this.ready) { try { ws.close(); } catch (e) {} } }, 12000);
+    ws.onopen = () => {
+      if (gen !== this.gen) return;
+      const id = 'nfweb-' + Math.random().toString(36).slice(2, 12);
+      ws.send(mqPacket(0x10, [...mqStr('MQTT'), 4, 0x02, 0, 60, ...mqStr(id)]));
+    };
+    ws.onmessage = (ev) => {
+      if (gen !== this.gen) return;
+      this.lastRx = Date.now();
+      const d = new Uint8Array(ev.data), b = new Uint8Array(this.buf.length + d.length);
+      b.set(this.buf); b.set(d, this.buf.length); this.buf = b;
+      this.parse();
+    };
+    ws.onclose = () => { clearTimeout(giveUp); if (gen === this.gen) this.closed(gen, this.ready); };
+  }
+  closed(gen, was) {
+    this.ready = false; clearInterval(this.pinger);
+    for (const k in this.wait) { this.wait[k].no(this.name + ': connection lost'); delete this.wait[k]; }
+    this.state = was ? 'lost' : 'failed'; relaysChanged();
+    this.tries++;
+    clearTimeout(this.retry);
+    this.retry = setTimeout(() => { if (gen === this.gen && !document.hidden) this.start(); }, Math.min(30000, 1500 * this.tries));
+  }
+  stop() {
+    this.gen++; clearTimeout(this.retry); clearInterval(this.pinger); this.ready = false;
+    if (this.ws) { try { this.ws.close(); } catch (e) {} }
+    this.ws = null; this.buf = new Uint8Array(0);
+  }
+  parse() {
+    for (;;) {
+      const b = this.buf;
+      if (b.length < 2) return;
+      let len = 0, mul = 1, i = 1;
+      for (;;) {
+        if (i >= b.length) return;
+        const x = b[i++]; len += (x & 127) * mul; mul *= 128;
+        if (!(x & 128)) break;
+        if (i > 4) { this.ws.close(); return; }
+      }
+      if (b.length < i + len) return;
+      this.packet(b[0], b.subarray(i, i + len));
+      this.buf = b.slice(i + len);
+    }
+  }
+  packet(h, p) {
+    const type = h >> 4;
+    if (type === 2) {                                        // CONNACK
+      if (p[1] !== 0) { this.ws.close(); return; }
+      this.ws.send(mqPacket(0x82, [0, 1, ...mqStr(K.mqOut), 0]));
+    } else if (type === 9) {                                 // SUBACK
+      this.ready = true; this.tries = 0; this.state = 'ok';
+      this.pinger = setInterval(() => this.ping(), 30000);
+      relaysChanged(); relayUp(this);
+    } else if (type === 3) {                                 // PUBLISH (the frame's status, or "gone")
+      const tl = (p[0] << 8) | p[1];
+      const topic = dec.decode(p.subarray(2, 2 + tl));
+      let k = 2 + tl;
+      const qos = (h >> 1) & 3;
+      if (qos) { this.ws.send(new Uint8Array([0x40, 2, p[k], p[k + 1]])); k += 2; }
+      if (topic === K.mqOut) openStatus(dec.decode(p.subarray(k)), (h & 1) === 1, this.i);
+    } else if (type === 4) {                                 // PUBACK: the relay has it
+      const id = (p[0] << 8) | p[1];
+      if (this.wait[id]) { this.wait[id].yes(); delete this.wait[id]; }
+    }
+  }
+  ping() { try { this.ws.send(new Uint8Array([0xC0, 0])); } catch (e) {} }
+  // after the phone wakes up a connection may be dead without knowing it: ask, and start again if silent
+  check() {
+    if (!this.ready) { if (!this.ws) this.start(); else if (this.state !== 'connecting') this.start(); return; }
+    const t = Date.now();
+    this.ping();
+    setTimeout(() => { if (this.ready && this.lastRx < t) { this.ws.close(); } }, 3500);
+  }
+  publish(text) {
+    return new Promise((yes, no) => {
+      if (!this.ready) { no(this.name + ': not connected'); return; }
+      this.pid = this.pid >= 65535 ? 2 : this.pid + 1;
+      const id = this.pid;
+      this.wait[id] = { yes, no };
+      setTimeout(() => { if (this.wait[id]) { delete this.wait[id]; no(this.name + ': no answer'); } }, 12000);
+      try { this.ws.send(mqPacket(0x32, [...mqStr(K.mqIn), id >> 8, id & 255, ...enc.encode(text)])); }
+      catch (e) { delete this.wait[id]; no(this.name + ': ' + e.message); }
+    });
+  }
+}
+const enc = new TextEncoder(), dec = new TextDecoder();
+function mqLen(n) { const o = []; do { let b = n % 128; n = Math.floor(n / 128); if (n) b |= 128; o.push(b); } while (n); return o; }
+function mqStr(s) { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; }
+function mqPacket(first, body) { const l = mqLen(body.length), out = new Uint8Array(1 + l.length + body.length);
+  out[0] = first; out.set(l, 1); out.set(body, 1 + l.length); return out; }
+
+const relays = RELAYS.map((r, i) => new Relay(i, r.name, r.url));
+const relayGone = RELAYS.map(() => false);           // the last word from the frame on this relay: "gone"
+const upNames = () => relays.filter((r) => r.ready).map((r) => r.name);
+function connectRelays() { relays.forEach((r) => r.start()); setTimeout(relaysChanged, 9000); }
+let helpTimer = 0;
+function relaysChanged() {
+  const any = relays.some((r) => r.ready);
+  const tried = relays.every((r) => r.state === 'failed' || r.state === 'lost');
+  $('relaylist').innerHTML = relays.map((r) => '<b>' + r.name + '</b>: ' +
+    (r.ready ? 'connected ✓' : r.state === 'connecting' ? 'connecting...' : 'cannot connect')).join(' &middot; ');
+  clearTimeout(helpTimer);
+  if (any) netHelp(false);
+  else if (tried) helpTimer = setTimeout(() => { if (!relays.some((r) => r.ready)) netHelp(true, navigator.onLine ? 'Neither relay answers from this network.' : 'This phone is offline.'); }, 1500);
+  if (K) applyStatus();
 }
 function netHelp(show, what) {
   $('nethelp').hidden = !show;
   if (what) $('netwhat').textContent = what;
-  if (show) { const p = $('pill'); p.className = 'pill'; p.querySelector('span').textContent = "Can't reach the relay"; }
 }
-$('netretry').onclick = async () => {
-  $('netretry').textContent = 'Checking...';
-  const h = await relayCheck();
-  $('netretry').textContent = 'Check again';
-  if (h === 'ok') { netHelp(false); toast('The relay answers \u2713'); fetchLatest(); listen(); ping(true); applyStatus(); }
-  else netHelp(true, navigator.onLine ? 'Still no answer from ntfy.sh (' + h + ').' : 'This phone is offline.');
-};
+$('netretry').onclick = () => { $('netretry').textContent = 'Trying again...'; relays.forEach((r) => { r.tries = 0; r.start(); });
+  setTimeout(() => { $('netretry').textContent = 'Try again'; }, 4000); };
+const anyReady = (ms) => new Promise((ok) => {
+  const t0 = Date.now();
+  (function w() { if (relays.some((r) => r.ready) || Date.now() - t0 > ms) ok(); else setTimeout(w, 100); })();
+});
+// to every connected relay; done as soon as one of them has it (the other keeps going by itself)
+async function publishAll(text) {
+  if (!relays.some((r) => r.ready)) await anyReady(8000);
+  const up = relays.filter((r) => r.ready);
+  if (!up.length) { relaysChanged(); throw new Error(navigator.onLine ? "Can't reach the relays right now - it will be sent when they answer" : 'This phone is offline - it will be sent when it is back'); }
+  return new Promise((ok, bad) => {
+    let left = up.length; const errs = [];
+    up.forEach((r) => r.publish(text).then(() => ok(r.name), (e) => { errs.push(e); if (--left === 0) bad(new Error('Not sent (' + errs.join(', ') + ')')); }));
+  });
+}
 async function send(obj) {
-  const body = NF.b64(await NF.seal(K.inEnc, K.inMac, JSON.stringify(obj)), true);
-  let r;
-  try { r = await fetch(RELAY + '/' + K.topicIn, { method: 'POST', body }); }
-  catch (e) {
-    if (!navigator.onLine) { netHelp(true, 'This phone is offline.'); throw new Error('This phone is offline'); }
-    const h = await relayCheck();
-    if (h === 'ok') {
-      // the relay answers; only this request was refused by the browser: send it without reading the answer
-      // (the ticks from the frame still show when it arrives)
-      try { await fetch(RELAY + '/' + K.topicIn, { method: 'POST', body, mode: 'no-cors' }); return { blind: true }; } catch (e2) {}
-      throw new Error('The browser stopped the message (' + e.message + ')');
-    }
-    netHelp(true, h === 'no' ? 'Nothing came back from ntfy.sh.' : 'ntfy.sh answered ' + h + '.');
-    throw new Error("Can't reach ntfy.sh from this phone");
-  }
-  if (!r.ok) throw new Error(r.status === 429 ? 'The relay is busy (too many messages today) - try later' : 'The relay said ' + r.status);
-  netHelp(false);
-  return r.json();
+  obj.ts = obj.ts || Date.now();
+  const text = NF.b64(await NF.seal(K.inEnc, K.inMac, JSON.stringify(obj)), true);
+  return publishAll(text);
 }
-async function openStatus(m) {
-  if (!m || m.event !== 'message' || !m.message) return;
+async function openStatus(text, retained, from) {
   let box;
-  try { box = NF.unb64(m.message); } catch (e) { return; }
+  try { box = NF.unb64(text); } catch (e) { return; }
   const p = await NF.open(K.outEnc, K.outMac, box);
   if (!p) return;
   let st;
   try { st = JSON.parse(new TextDecoder().decode(p)); } catch (e) { return; }
-  if (st.t !== 'st' || (last && m.time < last.time)) return;
-  last = { st, time: m.time };
+  if (st.t === 'gone') { relayGone[from] = true; applyStatus(); return; }
+  if (st.t !== 'st') return;
+  relayGone[from] = false;
+  // the same status comes from both relays: keep only newer ones. A live one counts from now (the
+  // frame's clock is never trusted for that); one kept at the relay uses the time the frame wrote on it.
+  const now = Date.now() / 1000, ls = last && last.st;
+  if (ls && ls.bt === st.bt && (st.sq || 0) <= (ls.sq || 0)) { applyStatus(); return; }
+  if (ls && ls.bt !== st.bt && retained && (st.ts || 0) < (ls.ts || 0)) { applyStatus(); return; }
+  const time = retained ? (st.ts > 1.6e9 ? Math.min(st.ts, now) : now) : now;
+  last = { st, time };
   localStorage.setItem('nf.last', JSON.stringify(last));
   applyStatus();
 }
-async function fetchLatest() {
-  try {
-    const r = await fetch(RELAY + '/' + K.topicOut + '/json?poll=1&since=latest', { cache: 'no-store' });
-    for (const line of (await r.text()).split('\n')) if (line.trim()) await openStatus(JSON.parse(line));
-  } catch (e) {}
-}
-function listen() {
-  if (es) es.close();
-  es = new EventSource(RELAY + '/' + K.topicOut + '/sse');
-  es.onmessage = (e) => { try { openStatus(JSON.parse(e.data)); } catch (x) {} };
-  es.onopen = () => fetchLatest();
-}
+let pingAt = 0;
 async function ping(force) {
-  const t = +localStorage.getItem('nf.ping') || 0;
-  if (!force && Date.now() - t < 60000) return;
-  localStorage.setItem('nf.ping', Date.now());
-  try { await send({ t: 'ping', ts: Date.now() }); } catch (e) {}
+  if (!force && Date.now() - pingAt < 15000) return;
+  pingAt = Date.now();
+  try { await send({ t: 'ping' }); } catch (e) {}
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && K) { fetchLatest(); ping(); if (!es || es.readyState === 2) listen(); } });
+// a relay is (back) up: ask the frame how it is, and send anything that could not go out before
+function relayUp(r) {
+  ping();
+  for (const h of hist)
+    if (h.state === 'error' && !h.autoTried && (h.obj || h.kind === 'photo') && Date.now() - h.t < 6 * 3600e3) { h.autoTried = true; resend(h); }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && K) { relays.forEach((r) => r.check()); setTimeout(() => ping(), 1500); } });
+addEventListener('online', () => K && relays.forEach((r) => r.check()));
 setInterval(() => K && applyStatus(), 30000);
 
 // ---------------------------------------------------------------- what the frame says
@@ -362,13 +474,15 @@ function applyStatus() {
   if (last) {
     const st = last.st, age = Date.now() / 1000 - last.time;
     if (st.nm) herName = st.nm;
+    const goneAll = relays.some((r) => r.ready) && relays.every((r, i) => !r.ready || relayGone[i]);
     if (st.off) txt = 'Turned off ' + ago(age);
-    else if (age > 35 * 60) txt = 'Last seen ' + ago(age);
+    else if (goneAll) txt = 'Offline · last seen ' + ago(age);
+    else if (age > 25 * 60) txt = 'Last seen ' + ago(age);
     else if (st.sl) { cls = 'plum'; txt = st.wa ? 'Asleep · notes still arrive' : 'Asleep · Wi-Fi off'; }
     else { cls = 'green'; txt = 'Online · awake'; }
-    const online = !st.off && age <= 35 * 60 && !(st.sl && !st.wa);
+    const online = !st.off && !goneAll && age <= 25 * 60 && !(st.sl && !st.wa);
     if (!online && hist.some((h) => h.state === 'sent'))
-      { offw.hidden = false; offw.textContent = 'The frame is not online right now. Your messages wait at the relay for about 12 hours and arrive when it is back.'; }
+      { offw.hidden = false; offw.textContent = 'The frame is not online right now. Your messages wait at the relays and arrive when it is back.'; }
     $('unread').textContent = st.un ? st.un + ' unread on the frame' : '';
     // controls
     const lr = $('light'); lr.max = (st.lis || 6) - 1; if (document.activeElement !== lr) lr.value = st.li ?? 3;
@@ -389,10 +503,13 @@ function applyStatus() {
     // the frame is back and still does not have something: send it once more (the frame ignores doubles)
     if (age < 120 && online)
       for (const h of hist)
-        if (h.state === 'sent' && !h.resent && h.obj && Date.now() - h.t > 180000) { h.resent = true; changed = true; send(h.obj).catch(() => {}); }
+        if (h.state === 'sent' && !h.resent && h.obj && Date.now() - h.t > 180000) { h.resent = true; changed = true; resend(h, true); }
     if (changed) saveHist();
     sub = st.v ? 'Frame v' + st.v : '';
   }
+  const ups = upNames();
+  if (!ups.length) { cls = ''; txt = relays.some((r) => r.state === 'connecting') ? 'Connecting...' : "Can't reach the relays"; }
+  else sub = (sub ? sub + ' · ' : '') + 'via ' + ups.join(' + ');
   pill.className = 'pill ' + cls;
   pill.querySelector('span').textContent = txt;
   $('subline').textContent = sub;
@@ -447,9 +564,17 @@ function renderHist() {
     ul.appendChild(li);
   }
 }
-async function resend(h) {
+const photoBoxes = new Map();        // photos sent during this visit (locked), to send again if needed
+async function resend(h, quiet) {
   h.state = 'sending'; renderHist();
-  try { await send(h.obj); h.state = 'sent'; h.t = Date.now(); } catch (e) { h.state = 'error'; h.err = e.message; toast(e.message); }
+  try {
+    if (h.kind === 'photo') {
+      const box = photoBoxes.get(h.id);
+      if (!box) throw new Error('Please send this photo again with the photo button');
+      await sendPhotoBox(h.id, box, h.obj.x, h.obj.f, () => {});
+    } else await send(h.obj);
+    h.state = 'sent'; h.t = Date.now();
+  } catch (e) { h.state = 'error'; h.err = e.message || String(e); if (!quiet) toast(h.err); }
   saveHist(); renderHist();
 }
 async function sendItem(h) {
@@ -538,23 +663,25 @@ function drawPhoto() {
     g.drawImage(img, (W - iw * s) / 2, (H - ih * s) / 2, iw * s, ih * s);
   }
 }
-function upload(bytes, onProgress) {
-  return new Promise((ok, bad) => {
-    const x = new XMLHttpRequest();
-    x.open('PUT', RELAY + '/' + K.topicIn + '?filename=p.bin');
-    x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
-    x.onload = () => {
-      if (x.status !== 200) return bad(new Error(x.status === 429 ? 'The relay is busy - try later' : 'The relay said ' + x.status));
-      try { const j = JSON.parse(x.responseText); j.attachment && j.attachment.url ? ok(j.attachment.url) : bad(new Error('The relay did not keep the photo')); }
-      catch (e) { bad(e); }
-    };
-    x.onerror = async () => {
-      const h = await relayCheck();
-      if (h !== 'ok') netHelp(true, 'Nothing came back from ntfy.sh.');
-      bad(new Error(h === 'ok' ? 'The browser stopped the photo upload' : "Can't reach ntfy.sh from this phone"));
-    };
-    x.send(new Blob([bytes]));
-  });
+// a photo goes in pieces of 6000 letters (three at a time), then the message that names it
+const PIECE = 6000;
+async function sendPhotoBox(id, box, x, f, onProgress) {
+  const text = NF.b64(box, true);
+  const n = Math.ceil(text.length / PIECE);
+  if (n > 80) throw new Error('This photo is too big to send');
+  let done = 0, next = 0, err = null;
+  async function worker() {
+    while (next < n && !err) {
+      const i = next++;
+      try { await publishAll('P1|' + id + '|' + i + '|' + n + '|' + text.slice(i * PIECE, (i + 1) * PIECE)); }
+      catch (e) { err = e; return; }
+      onProgress(++done / (n + 1));
+    }
+  }
+  await Promise.all([worker(), worker(), worker()]);
+  if (err) throw err;
+  await send({ t: 'photo', id, n, x, f });
+  onProgress(1);
 }
 $('sendPhoto').onclick = async () => {
   if (!img) return;
@@ -562,19 +689,17 @@ $('sendPhoto').onclick = async () => {
   btn.disabled = true; bar.style.display = 'block'; bar.firstChild.style.width = '4%';
   const id = newId(), x = $('cap').value.trim(), f = $('from').value.trim();
   const th = document.createElement('canvas'); th.width = 96; th.height = 64; th.getContext('2d').drawImage($('pv'), 0, 0, 96, 64);
-  const h = { id, kind: 'photo', text: x, t: Date.now(), state: 'sending', thumb: th.toDataURL('image/jpeg', .7) };
+  const h = { id, kind: 'photo', text: x, t: Date.now(), state: 'sending', thumb: th.toDataURL('image/jpeg', .7), obj: { t: 'photo', id, x, f } };
   hist.unshift(h); saveHist(); renderHist();
   try {
-    const blob = await new Promise((ok) => $('pv').toBlob(ok, 'image/jpeg', .88));
+    const blob = await new Promise((ok) => $('pv').toBlob(ok, 'image/jpeg', .86));
     const box = await NF.seal(K.inEnc, K.inMac, new Uint8Array(await blob.arrayBuffer()));
-    const url = await upload(box, (p) => { bar.firstChild.style.width = Math.round(5 + p * 85) + '%'; });
-    h.obj = { t: 'photo', id, u: url, x, f };
-    await send(h.obj);
-    bar.firstChild.style.width = '100%';
+    photoBoxes.set(id, box);
+    await sendPhotoBox(id, box, x, f, (p) => { bar.firstChild.style.width = Math.round(5 + p * 95) + '%'; });
     h.state = 'sent';
     toast('Photo sent 📸'); hearts(8);
     $('cap').value = ''; $('photoCard').hidden = true; img = null;
-  } catch (e) { h.state = 'error'; h.err = e.message; toast(e.message); }
+  } catch (e) { h.state = 'error'; h.err = e.message || String(e); toast(h.err); }
   saveHist(); renderHist();
   btn.disabled = false; setTimeout(() => { bar.style.display = 'none'; bar.firstChild.style.width = '0'; }, 600);
 };
