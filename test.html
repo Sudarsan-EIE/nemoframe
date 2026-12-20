@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffd6e6">
+<title>NemoFrame · internet test</title>
+<style>
+@font-face{font-family:Poppins;font-weight:400;src:url(fonts/poppins-Regular.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Poppins;font-weight:500;src:url(fonts/poppins-Medium.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Poppins;font-weight:700;src:url(fonts/poppins-Bold.woff2) format("woff2");font-display:swap}
+:root{--pink:#ff5c96;--deep:#e2407e;--plum:#5a2850;--mauve:#9b7b96;--soft:#fff0f6;--line:#f6dbe7;--ok:#22a866;--try:#e39a12;--bad:#e0464f}
+*{box-sizing:border-box}
+html{background:#e4d2ff}
+html,body{margin:0}
+body{font:400 15px/1.45 Poppins,system-ui,sans-serif;color:var(--plum);min-height:100vh;
+ background:linear-gradient(165deg,#ffd6e6 0%,#f6dcff 52%,#d9cbff 100%) fixed;padding:18px 14px 40px}
+main{max-width:520px;margin:0 auto}
+h1{font:700 24px Poppins,sans-serif;margin:4px 4px 2px}
+h1 b{color:var(--pink)}
+.sub{margin:0 4px 14px;color:var(--mauve);font-size:13.5px}
+.card{background:rgba(255,255,255,.86);border-radius:22px;padding:15px 16px;margin-bottom:13px;box-shadow:0 8px 26px rgba(90,40,80,.12)}
+.card h2{font:700 15px Poppins,sans-serif;margin:0 0 8px}
+label{font-size:13px;color:var(--mauve)}
+input,textarea{width:100%;font:500 17px Poppins,sans-serif;color:var(--plum);border:2px solid var(--line);border-radius:14px;padding:10px 12px;background:#fff;outline:none}
+input:focus,textarea:focus{border-color:var(--pink)}
+#code{font:700 26px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:5px;text-transform:lowercase;text-align:center}
+textarea{resize:vertical;min-height:62px;margin-top:4px}
+.btn{display:block;width:100%;margin-top:11px;padding:15px;border:0;border-radius:17px;background:var(--pink);color:#fff;font:700 18px Poppins,sans-serif;
+ box-shadow:0 8px 20px rgba(255,92,150,.35);cursor:pointer}
+.btn:disabled{opacity:.55}
+.btn.ghost{background:var(--soft);color:var(--deep);box-shadow:none;font-size:14px;padding:11px;margin-top:8px}
+.net{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--soft);font-size:14px}
+.net.good{background:#e6f8ee}.net.warn{background:#fff4dc}
+.way{border-top:1px solid var(--line);padding:10px 0 9px}
+.way:first-of-type{border-top:0;padding-top:2px}
+.way .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.way .nm{font:700 16px Poppins,sans-serif}
+.pill{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:3px 10px;font-size:12.5px;background:#f3eef2;color:var(--mauve);white-space:nowrap}
+.pill i{width:8px;height:8px;border-radius:50%;background:#b9a7b6;flex:none}
+.pill.ok{background:#e6f8ee;color:#16784a}.pill.ok i{background:var(--ok)}
+.pill.try{background:#fff4dc;color:#8a5a00}.pill.try i{background:var(--try)}
+.pill.bad{background:#fde8ea;color:#a3232c}.pill.bad i{background:var(--bad)}
+.line2{font-size:13px;color:var(--mauve);margin-top:3px}
+.res{font:500 14px Poppins,sans-serif;margin-top:4px}
+.res.ok{color:#16784a}.res.bad{color:#a3232c}.res.try{color:#8a5a00}
+#verdict{font:500 15px Poppins,sans-serif;white-space:pre-line}
+#verdict b{color:var(--deep)}
+details{margin-top:6px}
+summary{cursor:pointer;color:var(--mauve);font-size:13px}
+#log{font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;max-height:220px;overflow:auto;background:#fbf6fa;border-radius:12px;padding:8px;margin-top:6px}
+.foot{text-align:center;color:var(--mauve);font-size:12px;margin-top:6px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Nemo<b>Frame</b> · internet test</h1>
+  <p class="sub">Checks which way a message can travel from this phone to the frame.</p>
+
+  <div class="card">
+    <h2>1 · Test code</h2>
+    <label for="code">The 6 letters shown big on the frame screen</label>
+    <input id="code" maxlength="6" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="······">
+  </div>
+
+  <div class="card">
+    <h2>2 · Your phone's internet</h2>
+    <div class="net" id="net">Checking...</div>
+  </div>
+
+  <div class="card" id="ways">
+    <h2>3 · The three ways</h2>
+    <div class="way" id="w-ntfy"></div>
+    <div class="way" id="w-hivemq"></div>
+    <div class="way" id="w-emqx"></div>
+  </div>
+
+  <div class="card">
+    <h2>4 · Send a test message</h2>
+    <textarea id="msg" maxlength="300">Hello Nemo chellam ❤️ this is a test</textarea>
+    <button class="btn" id="send">Send test</button>
+  </div>
+
+  <div class="card" id="vcard" hidden>
+    <h2>Result</h2>
+    <div id="verdict"></div>
+    <button class="btn ghost" id="copy">Copy the result (to paste in the chat)</button>
+    <details><summary>Details</summary><div id="log"></div></details>
+  </div>
+  <p class="foot">NemoFrame v2.4 test 1</p>
+</main>
+
+<script>
+'use strict';
+// ------------------------------------------------------------------ settings
+// (for testing on a PC: ?ntfy=http://127.0.0.1:18790&hivemq=ws://127.0.0.1:18081&emqx=ws://127.0.0.1:18082)
+const Q = new URLSearchParams(location.search);
+const NTFY = Q.get('ntfy') || 'https://ntfy.sh';
+const WAYS = [
+  {key: 'ntfy', name: 'ntfy.sh', kind: 'ntfy', url: NTFY},
+  {key: 'hivemq', name: 'HiveMQ', kind: 'mqtt', url: Q.get('hivemq') || 'wss://broker.hivemq.com:8884/mqtt'},
+  {key: 'emqx', name: 'EMQX', kind: 'mqtt', url: Q.get('emqx') || 'wss://broker.emqx.io:8084/mqtt'},
+];
+const WAIT_FRAME_MS = 15000;
+
+const $ = (id) => document.getElementById(id);
+const logLines = [];
+function log(s) {
+  const t = new Date().toTimeString().slice(0, 8);
+  logLines.push(t + '  ' + s);
+  if (logLines.length > 300) logLines.shift();
+  const el = $('log');
+  el.textContent = logLines.join('\n');
+  el.scrollTop = el.scrollHeight;
+}
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+};
+
+// ------------------------------------------------------------------ test code
+let code = '';
+function cleanCode(s) { return (s || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 6); }
+function codeOk() { return code.length === 6; }
+{
+  const h = new URLSearchParams(location.hash.slice(1));
+  code = cleanCode(Q.get('c') || h.get('c') || store.get('nemotest-code') || '');
+  $('code').value = code;
+  $('code').addEventListener('input', () => {
+    const c = cleanCode($('code').value);
+    if (c !== $('code').value) $('code').value = c;
+    if (c === code) return;
+    code = c;
+    if (codeOk()) store.set('nemotest-code', code);
+    restartAll();
+  });
+}
+const topics = () => ({
+  nIn: 'nemoframe-test-' + code, nBack: 'nemoframe-test-' + code + '-back',
+  mIn: 'nemoframe/test/' + code + '/msg', mBack: 'nemoframe/test/' + code + '/back', mFrame: 'nemoframe/test/' + code + '/frame',
+});
+
+// ------------------------------------------------------------------ phone's connection
+function showNet() {
+  const c = navigator.connection;
+  const el = $('net');
+  if (!navigator.onLine) { el.className = 'net warn'; el.textContent = 'This phone has no internet right now.'; return; }
+  if (c && c.type === 'cellular') { el.className = 'net good'; el.textContent = '📶 On mobile data - good, this is the real test.'; return; }
+  if (c && c.type === 'wifi') { el.className = 'net warn'; el.textContent = '📶 On Wi-Fi - for the real test, turn Wi-Fi OFF and use mobile data.'; return; }
+  el.className = 'net'; el.textContent = 'For the real test: turn Wi-Fi OFF on this phone, so it uses mobile data.';
+}
+showNet();
+addEventListener('online', showNet);
+addEventListener('offline', showNet);
+if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener('change', showNet);
+
+// ------------------------------------------------------------------ rows on the page
+const row = {};
+for (const w of WAYS) {
+  row[w.key] = {link: ['', 'Not started'], frame: '', res: ['', '']};
+}
+function paint(key) {
+  const w = WAYS.find((x) => x.key === key), r = row[key];
+  $('w-' + key).innerHTML =
+    '<div class="top"><span class="nm">' + w.name + '</span><span class="pill ' + r.link[0] + '"><i></i>' + esc(r.link[1]) + '</span></div>' +
+    (r.frame ? '<div class="line2">' + esc(r.frame) + '</div>' : '') +
+    (r.res[1] ? '<div class="res ' + r.res[0] + '">' + esc(r.res[1]) + '</div>' : '');
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c])); }
+function setLink(key, cls, text) { row[key].link = [cls, text]; paint(key); }
+function setFrame(key, text) { row[key].frame = text; paint(key); }
+function setRes(key, cls, text) { row[key].res = [cls, text]; paint(key); }
+WAYS.forEach((w) => paint(w.key));
+
+// ------------------------------------------------------------------ MQTT over WebSocket (small, no library)
+const enc = new TextEncoder(), dec = new TextDecoder();
+function mqLen(n) { const o = []; do { let b = n % 128; n = Math.floor(n / 128); if (n) b |= 128; o.push(b); } while (n); return o; }
+function mqStr(s) { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; }
+function mqPacket(first, body) { return new Uint8Array([first, ...mqLen(body.length), ...body]); }
+
+class Mqtt {
+  constructor(way) { this.way = way; this.ws = null; this.ready = false; this.pid = 1; this.wait = {}; this.buf = new Uint8Array(0); this.gen = 0; this.tries = 0; }
+  start() {
+    this.stop();
+    if (!codeOk()) { setLink(this.way.key, '', 'Type the test code'); return; }
+    const gen = ++this.gen, key = this.way.key;
+    setLink(key, 'try', 'Connecting...');
+    setFrame(key, '');
+    log(this.way.name + ': connecting to ' + this.way.url);
+    let ws;
+    try { ws = new WebSocket(this.way.url, ['mqtt']); } catch (e) { this.failed('cannot open: ' + e.message); return; }
+    this.ws = ws;
+    ws.binaryType = 'arraybuffer';
+    const t = topics();
+    const opened = setTimeout(() => { if (gen === this.gen && !this.ready) { log(this.way.name + ': no answer in 12 s'); try { ws.close(); } catch (e) {} } }, 12000);
+    ws.onopen = () => {
+      if (gen !== this.gen) return;
+      const id = 'nemophone-' + Math.random().toString(36).slice(2, 10);
+      ws.send(mqPacket(0x10, [...mqStr('MQTT'), 4, 0x02, 0, 60, ...mqStr(id)]));
+    };
+    ws.onmessage = (ev) => {
+      if (gen !== this.gen) return;
+      const d = new Uint8Array(ev.data), b = new Uint8Array(this.buf.length + d.length);
+      b.set(this.buf); b.set(d, this.buf.length);
+      this.buf = b;
+      this.parse(t);
+    };
+    ws.onclose = (ev) => {
+      clearTimeout(opened);
+      if (gen !== this.gen) return;
+      const was = this.ready;
+      this.ready = false;
+      clearInterval(this.pinger);
+      for (const k in this.wait) { this.wait[k].no('connection closed'); delete this.wait[k]; }
+      log(this.way.name + ': connection closed (code ' + ev.code + ')' + (was ? '' : ' before it was ready'));
+      this.failed(was ? 'Connection lost - trying again' : 'Cannot connect from this network');
+      this.tries++;
+      this.retry = setTimeout(() => { if (gen === this.gen) this.start(); }, Math.min(30000, 4000 * this.tries));
+    };
+    ws.onerror = () => { if (gen === this.gen) log(this.way.name + ': connection error'); };
+  }
+  failed(text) { setLink(this.way.key, 'bad', text); }
+  stop() {
+    this.gen++;
+    clearTimeout(this.retry);
+    clearInterval(this.pinger);
+    this.ready = false;
+    if (this.ws) { try { this.ws.close(); } catch (e) {} }
+    this.ws = null;
+    this.buf = new Uint8Array(0);
+  }
+  parse(t) {
+    for (;;) {
+      const b = this.buf;
+      if (b.length < 2) return;
+      let len = 0, mul = 1, i = 1;
+      for (;;) {
+        if (i >= b.length) return;
+        const x = b[i++];
+        len += (x & 127) * mul; mul *= 128;
+        if (!(x & 128)) break;
+        if (i > 4) { this.ws.close(); return; }
+      }
+      if (b.length < i + len) return;
+      this.packet(b[0], b.subarray(i, i + len), t);
+      this.buf = b.slice(i + len);
+    }
+  }
+  packet(h, p, t) {
+    const type = h >> 4, key = this.way.key;
+    if (type === 2) {                                         // CONNACK
+      if (p[1] !== 0) { log(this.way.name + ': broker said no (' + p[1] + ')'); this.ws.close(); return; }
+      this.ws.send(mqPacket(0x82, [0, 1, ...mqStr(t.mBack), 0, ...mqStr(t.mFrame), 0]));
+    } else if (type === 9) {                                  // SUBACK
+      this.ready = true;
+      this.tries = 0;
+      setLink(key, 'ok', 'Phone connected');
+      if (!row[key].frame) setFrame(key, 'Frame: not seen yet on ' + this.way.name);
+      log(this.way.name + ': connected and listening');
+      this.pinger = setInterval(() => { try { this.ws.send(new Uint8Array([0xC0, 0])); } catch (e) {} }, 30000);
+    } else if (type === 3) {                                  // PUBLISH
+      const tl = (p[0] << 8) | p[1];
+      const topic = dec.decode(p.subarray(2, 2 + tl));
+      let k = 2 + tl;
+      const qos = (h >> 1) & 3;
+      if (qos) { this.ws.send(new Uint8Array([0x40, 2, p[k], p[k + 1]])); k += 2; }
+      const text = dec.decode(p.subarray(k));
+      if (topic === t.mFrame) frameSaid(key, text);
+      else if (topic === t.mBack) frameAnswered(key, text);
+    } else if (type === 4) {                                  // PUBACK
+      const id = (p[0] << 8) | p[1];
+      if (this.wait[id]) { this.wait[id].yes(); delete this.wait[id]; }
+    }
+  }
+  publish(topic, text) {
+    return new Promise((yes, no) => {
+      if (!this.ready) { no('not connected'); return; }
+      this.pid = this.pid >= 65535 ? 2 : this.pid + 1;
+      const id = this.pid;
+      this.wait[id] = {yes, no};
+      setTimeout(() => { if (this.wait[id]) { delete this.wait[id]; no('no answer from the relay in 8 s'); } }, 8000);
+      this.ws.send(mqPacket(0x32, [...mqStr(topic), id >> 8, id & 255, ...enc.encode(text)]));
+    });
+  }
+}
+
+function frameSaid(key, text) {
+  const [st, ip, rssi] = text.split('|');
+  if (st === 'online') setFrame(key, 'Frame: online on ' + WAYS.find((w) => w.key === key).name + (rssi ? ' (its Wi-Fi ' + rssi + ' dBm)' : ''));
+  else setFrame(key, 'Frame: offline (not connected to ' + WAYS.find((w) => w.key === key).name + ')');
+  log(key + ': frame status "' + text + '"');
+}
+
+// ------------------------------------------------------------------ ntfy
+class Ntfy {
+  constructor(way) { this.way = way; this.es = null; this.ready = false; }
+  start() {
+    this.stop();
+    const key = this.way.key;
+    if (!codeOk()) { setLink(key, '', 'Type the test code'); return; }
+    const t = topics();
+    setLink(key, 'try', 'Checking...');
+    setFrame(key, 'Frame: cannot be seen on ntfy until you send');
+    // reading (the frame's answers) - this part worked from mobile data before
+    const es = new EventSource(this.way.url + '/' + t.nBack + '/sse');
+    this.es = es;
+    es.addEventListener('open', () => {
+      if (this.es !== es) return;
+      this.ready = true;
+      setLink(key, 'ok', 'Phone can read');
+      log('ntfy: reading answers works');
+    });
+    es.onmessage = (ev) => {
+      try { const m = JSON.parse(ev.data); if (m.event === 'message' || !m.event) frameAnswered(key, m.message || ''); } catch (e) {}
+    };
+    es.onerror = () => {
+      if (this.es !== es) return;
+      this.ready = false;
+      setLink(key, 'bad', 'Phone cannot read from ntfy');
+      log('ntfy: reading answers failed (will try again by itself)');
+    };
+  }
+  stop() { if (this.es) { this.es.close(); this.es = null; } this.ready = false; }
+  async publish(topic, text) {
+    const ctl = new AbortController();
+    const to = setTimeout(() => ctl.abort(), 10000);
+    let r;
+    try {
+      r = await fetch(this.way.url + '/' + topic, {method: 'POST', body: text, signal: ctl.signal});
+    } catch (e) {
+      clearTimeout(to);
+      throw e.name === 'AbortError' ? 'no answer from ntfy in 10 s' : 'ntfy refused or is blocked on this network (no answer the browser may read)';
+    }
+    clearTimeout(to);
+    if (r.ok) return;
+    let extra = '';
+    try { const j = await r.json(); extra = j.error ? ' - ' + j.error : ''; } catch (e) {}
+    throw 'ntfy answered ' + r.status + extra;
+  }
+}
+
+// ------------------------------------------------------------------ sending
+const conn = {};
+for (const w of WAYS) conn[w.key] = w.kind === 'mqtt' ? new Mqtt(w) : new Ntfy(w);
+function restartAll() { for (const w of WAYS) conn[w.key].start(); }
+
+let cur = null;            // the test running now: {id, t0, st: {key: 'sending'|'relay'|'frame'|'failed'|'noframe', why}}
+function frameAnswered(key, text) {
+  const [id, way] = text.split('|');
+  log(key + ': frame answered "' + text + '"');
+  if (!cur || id !== cur.id) return;
+  const s = cur.st[key];
+  if (s.state === 'frame') return;
+  s.state = 'frame';
+  s.ms = Math.round(performance.now() - cur.t0);
+  setRes(key, 'ok', '✓✓ Frame got it (' + (s.ms / 1000).toFixed(1) + ' s)');
+  if (way && way !== key) log('note: answer came by ' + way);
+  verdict();
+}
+
+async function sendVia(w, id, text) {
+  const key = w.key, t = topics(), s = cur.st[key], c = conn[key];
+  setRes(key, 'try', 'Sending...');
+  try {
+    await c.publish(w.kind === 'mqtt' ? t.mIn : t.nIn, id + '|' + text);
+    if (s.state === 'sending') { s.state = 'relay'; setRes(key, 'try', '✓ Reached ' + w.name + ' - waiting for the frame...'); }
+    log(w.name + ': message accepted by the relay');
+  } catch (e) {
+    if (s.state === 'frame') return;
+    s.state = 'failed';
+    s.why = String(e);
+    setRes(key, 'bad', '✗ Could not send: ' + s.why);
+    log(w.name + ': send failed - ' + s.why);
+  }
+  verdict();
+}
+
+$('send').onclick = () => {
+  if (!codeOk()) { $('code').focus(); alert('Type the 6-letter test code from the frame screen first.'); return; }
+  const text = $('msg').value.trim() || 'test';
+  const id = Math.random().toString(36).slice(2, 8);
+  cur = {id, t0: performance.now(), st: {}, done: false, net: $('net').textContent};
+  for (const w of WAYS) cur.st[w.key] = {state: 'sending', why: ''};
+  $('vcard').hidden = false;
+  $('verdict').textContent = 'Waiting for the answers...';
+  log('--- test ' + id + ': "' + text + '"');
+  const me = cur;
+  for (const w of WAYS) sendVia(w, id, text);
+  setTimeout(() => {
+    if (cur !== me) return;
+    for (const w of WAYS) {
+      const s = me.st[w.key];
+      if (s.state === 'relay' || s.state === 'sending') {
+        s.state = 'noframe';
+        setRes(w.key, 'bad', s.why ? '✗ ' + s.why : '✓ Reached ' + w.name + ', but the frame did not answer in 15 s');
+      }
+    }
+    me.done = true;
+    verdict();
+  }, WAIT_FRAME_MS);
+};
+
+function verdict() {
+  if (!cur) return;
+  const good = [], bad = [];
+  let waiting = false;
+  for (const w of WAYS) {
+    const s = cur.st[w.key];
+    if (s.state === 'frame') good.push(w.name + ' (' + (s.ms / 1000).toFixed(1) + ' s)');
+    else if (s.state === 'failed' || s.state === 'noframe') bad.push(w.name + (s.state === 'failed' ? ' - could not send: ' + s.why : ' - reached the relay, the frame did not answer'));
+    else waiting = true;
+  }
+  let v = '';
+  if (good.length) v += 'Works from this network: ' + good.join(', ') + '\n';
+  if (bad.length) v += 'Not working: ' + bad.join('; ') + '\n';
+  if (waiting && !cur.done) v += 'Still waiting for: ' + WAYS.filter((w) => !['frame', 'failed', 'noframe'].includes(cur.st[w.key].state)).map((w) => w.name).join(', ');
+  $('verdict').innerHTML = esc(v.trim()).replace(/^(Works from this network:)/m, '<b>$1</b>');
+  cur.text = 'NemoFrame internet test ' + cur.id + '\n' + cur.net + '\n' + v.trim();
+}
+
+$('copy').onclick = async () => {
+  const all = (cur ? cur.text : '') + '\n\n' + logLines.slice(-40).join('\n');
+  try { await navigator.clipboard.writeText(all); $('copy').textContent = 'Copied ✓'; }
+  catch (e) { $('copy').textContent = 'Copy did not work - open Details and copy by hand'; }
+  setTimeout(() => { $('copy').textContent = 'Copy the result (to paste in the chat)'; }, 2500);
+};
+
+restartAll();
+</script>
+</body>
+</html>
