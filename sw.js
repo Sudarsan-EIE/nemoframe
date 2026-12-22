@@ -1,8 +1,8 @@
 // Our Frame: keeps the app itself on the phone so it opens fast (and even without signal).
 // Messages always go to the relay; only the app's own files are kept here.
-const CACHE = 'ourframe-v3';
+const CACHE = 'ourframe-v4';
 const FILES = ['./', 'index.html', 'nfcrypto.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
-  'fonts/poppins-Regular.woff2', 'fonts/poppins-Medium.woff2', 'fonts/poppins-Bold.woff2', 'fonts/caveat.woff2'];
+  'map.jpg', 'map2.jpg', 'fonts/poppins-Regular.woff2', 'fonts/poppins-Medium.woff2', 'fonts/poppins-Bold.woff2', 'fonts/caveat.woff2'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));

@@ -81,6 +81,17 @@ input[type=range]{width:100%;accent-color:var(--pink)}
 .hs{font-size:12px;color:var(--mauve);margin-top:2px}
 .hs b{font-weight:600;color:var(--plum)}
 .hs b.good{color:#1f9d63}.hs b.love{color:var(--deep)}.hs b.bad{color:#c2410c}
+.mapw{position:relative;margin-top:10px}
+canvas#mapc{width:100%;aspect-ratio:3/2;border-radius:14px;display:block;background:#fff4e6;touch-action:manipulation}
+.maptip{position:absolute;left:0;right:0;top:8px;text-align:center;pointer-events:none}
+.maptip span{background:rgba(90,40,80,.78);color:#fff;border-radius:999px;padding:5px 12px;font:600 12px Poppins,sans-serif}
+.pls{list-style:none;margin:8px 0 0;padding:0}
+.pls li{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid #f6e4ec}
+.pls li:first-child{border-top:0}
+.pls .n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--pink);color:#fff;font:700 12px Poppins,sans-serif;display:flex;align-items:center;justify-content:center}
+.pls .t{flex:1;min-width:0}.pls .t b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+textarea.inp{resize:none;min-height:64px}
+select.inp{appearance:none;-webkit-appearance:none}
 .again{border:0;background:var(--soft);color:var(--deep);border-radius:10px;padding:6px 10px;font:600 12px Poppins,sans-serif;flex:none;cursor:pointer}
 .empty{text-align:center;color:var(--mauve);font-size:13px;padding:8px 0}
 .foot{text-align:center;font-size:12px;color:var(--mauve);margin-top:18px;line-height:1.6}
@@ -158,6 +169,24 @@ ol{padding-left:20px;margin:6px 0 12px;line-height:1.6;font-size:14.5px}
    <div class="bar" id="pbar"><div></div></div>
   </div>
 
+  <div class="card" id="placesCard">
+   <div class="row"><h2 style="margin:0">&#128506;&#65039; Our places</h2><span class="hs" id="plCount">Shown when the frame answers</span></div>
+   <div class="seg" id="towns"></div>
+   <div class="mapw"><canvas id="mapc" width="480" height="320"></canvas><div class="maptip" id="maptip" hidden><span>Tap the map where it is</span></div></div>
+   <ul class="pls" id="pls"></ul>
+   <button class="btn ghost" id="plAdd" style="margin-top:10px">+ Add a place</button>
+   <div id="plForm" hidden style="margin-top:10px">
+    <input id="plName" class="inp" maxlength="38" placeholder="Name of the place" autocomplete="off">
+    <input id="plDate" class="inp" maxlength="22" placeholder="Date (optional), e.g. Oct 2023" autocomplete="off" style="margin-top:8px">
+    <select id="plKind" class="inp" style="margin-top:8px"></select>
+    <textarea id="plWords" class="inp" maxlength="110" placeholder="A few words (optional)" style="margin-top:8px"></textarea>
+    <div class="row" style="margin-top:8px"><button class="again" id="plPhotoBtn">&#128248; Add a photo (optional)</button><span class="hs" id="plPhotoName"></span></div>
+    <div class="bar" id="plbar"><div></div></div>
+    <button class="btn" id="plSend" style="margin-top:12px">Add to Our Map &#128149;</button>
+    <button class="btn ghost" id="plCancel" style="margin-top:8px">Cancel</button>
+   </div>
+   <input type="file" id="plFile" accept="image/*" hidden>
+  </div>
   <div class="card">
    <div class="row"><h2 style="margin:0">The frame</h2><span class="hs" id="unread"></span></div>
    <div class="seg" id="sleepSeg"><button data-c="wake">&#9728;&#65039; Wake up</button><button data-c="sleep">&#127769; Sleep</button></div>
@@ -467,6 +496,7 @@ setInterval(() => K && applyStatus(), 30000);
 // ---------------------------------------------------------------- what the frame says
 const RANK = { sending: 0, error: 0, sent: 1, got: 2, failed: 2, read: 3, heart: 4 };
 function applyStatus() {
+  renderPlaces();
   const pill = $('pill');
   let cls = '', txt = 'Waiting for the frame...', sub = '';
   const offw = $('offwarn');
@@ -665,7 +695,7 @@ function drawPhoto() {
 }
 // a photo goes in pieces of 6000 letters (three at a time), then the message that names it
 const PIECE = 6000;
-async function sendPhotoBox(id, box, x, f, onProgress) {
+async function sendPhotoBox(id, box, x, f, onProgress, more) {
   const text = NF.b64(box, true);
   const n = Math.ceil(text.length / PIECE);
   if (n > 80) throw new Error('This photo is too big to send');
@@ -680,7 +710,7 @@ async function sendPhotoBox(id, box, x, f, onProgress) {
   }
   await Promise.all([worker(), worker(), worker()]);
   if (err) throw err;
-  await send({ t: 'photo', id, n, x, f });
+  await send(Object.assign({ t: 'photo', id, n, x, f }, more || {}));
   onProgress(1);
 }
 $('sendPhoto').onclick = async () => {
@@ -702,6 +732,95 @@ $('sendPhoto').onclick = async () => {
   } catch (e) { h.state = 'error'; h.err = e.message || String(e); toast(h.err); }
   saveHist(); renderHist();
   btn.disabled = false; setTimeout(() => { bar.style.display = 'none'; bar.firstChild.style.width = '0'; }, 600);
+};
+
+// ---------------------------------------------------------------- Our places (v2.8): see them, add one, remove one
+const KINDS = ['Special place', 'Beach', 'Food', 'College', 'Park', 'Shopping', 'Movies', 'Temple', 'Bus stop', 'Night out'];
+const MAPIMG = ['map.jpg', 'map2.jpg'].map((s) => { const i = new Image(); i.onload = () => drawPlaces(); i.src = s; return i; });
+let plTown = -1, plAt = null, plImg = null, plBusy = false;
+const ascii = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, '-').replace(/\u2026/g, '...')
+  .replace(/[^\x20-\x7E]/g, '').replace(/[|]/g, '/').replace(/ +/g, ' ').trim();
+KINDS.forEach((n, i) => { const o = document.createElement('option'); o.value = i; o.textContent = n; $('plKind').appendChild(o); });
+function plList() { const st = last && last.st; return st && st.pl ? st.pl : null; }
+function renderPlaces() {
+  const pl = plList(), st = last && last.st;
+  if (!pl) { $('towns').innerHTML = ''; $('pls').innerHTML = ''; drawPlaces(); return; }
+  const names = st.pm || ['Chennai'];
+  if (plTown < 0) plTown = pl.length ? pl[0][1] : 0;
+  $('plCount').textContent = pl.length + ' place' + (pl.length === 1 ? '' : 's');
+  const tw = $('towns'); tw.innerHTML = '';
+  names.forEach((n, i) => { const b = document.createElement('button'); b.textContent = n + ' (' + pl.filter((p) => p[1] === i).length + ')';
+    if (i === plTown) b.className = 'on'; b.onclick = () => { plTown = i; plAt = null; renderPlaces(); }; tw.appendChild(b); });
+  const ul = $('pls'); ul.innerHTML = '';
+  pl.forEach((p, k) => {
+    if (p[1] !== plTown) return;
+    const li = document.createElement('li');
+    li.innerHTML = '<span class="n"></span><span class="t"><b></b><span class="hs"></span></span><button class="again">Remove</button>';
+    li.querySelector('.n').textContent = k + 1; li.querySelector('b').textContent = p[5];
+    li.querySelector('.hs').textContent = KINDS[p[2]] + (p[6] ? ' · ' + p[6] : '') + (p[7] ? ' · photo' : '');
+    li.querySelector('button').onclick = async () => {
+      if (!confirm('Remove "' + p[5] + '" from Our Map? Its photo goes too.')) return;
+      try { await send({ t: 'pdel', id: newId(), p: p[0] }); toast('Removed from Our Map'); li.style.opacity = .4; } catch (e) { toast(e.message); }
+      setTimeout(() => ping(true), 3000);
+    };
+    ul.appendChild(li);
+  });
+  if (!ul.children.length) ul.innerHTML = '<li class="hs">No places in ' + (names[plTown] || 'this town') + ' yet</li>';
+  $('plAdd').hidden = !$('plForm').hidden || pl.length >= (st.px || 24);
+  drawPlaces();
+}
+function heart(g, x, y, s, c) { const k = s / 20; g.fillStyle = c; g.beginPath(); g.moveTo(x, y + 7 * k);
+  g.bezierCurveTo(x - 13 * k, y - 2 * k, x - 9 * k, y - 13 * k, x, y - 6 * k); g.bezierCurveTo(x + 9 * k, y - 13 * k, x + 13 * k, y - 2 * k, x, y + 7 * k); g.fill(); }
+function drawPlaces() {
+  const c = $('mapc'), g = c.getContext('2d'), im = MAPIMG[Math.max(0, plTown)] || MAPIMG[0], pl = plList() || [];
+  if (im.complete && im.naturalWidth) g.drawImage(im, 0, 0, 480, 320); else { g.fillStyle = '#fff4e6'; g.fillRect(0, 0, 480, 320); }
+  const on = pl.filter((p) => p[1] === plTown);
+  g.strokeStyle = 'rgba(255,92,150,.6)'; g.setLineDash([3, 7]); g.lineWidth = 3; g.beginPath();
+  on.forEach((p, i) => (i ? g.lineTo(p[3], p[4]) : g.moveTo(p[3], p[4]))); g.stroke(); g.setLineDash([]);
+  on.forEach((p) => { heart(g, p[3], p[4], 32, '#fff'); heart(g, p[3], p[4], 25, '#ff5c96');
+    g.fillStyle = '#fff'; g.font = '700 12px Poppins,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(pl.indexOf(p) + 1, p[3], p[4] - 2); });
+  if (plAt) { heart(g, plAt[0], plAt[1], 34, '#fff'); heart(g, plAt[0], plAt[1], 27, '#7a5cff'); }
+}
+$('mapc').onclick = (e) => {
+  if ($('plForm').hidden) return;
+  const r = $('mapc').getBoundingClientRect();
+  plAt = [Math.max(8, Math.min(472, Math.round((e.clientX - r.left) * 480 / r.width))), Math.max(48, Math.min(298, Math.round((e.clientY - r.top) * 320 / r.height)))];
+  $('maptip').hidden = true; drawPlaces();
+};
+$('plAdd').onclick = () => { $('plForm').hidden = false; $('plAdd').hidden = true; $('maptip').hidden = false; plAt = null; drawPlaces();
+  $('placesCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+function plClose() { $('plForm').hidden = true; $('maptip').hidden = true; plAt = null; plImg = null; $('plPhotoName').textContent = '';
+  ['plName', 'plDate', 'plWords'].forEach((k) => { $(k).value = ''; }); renderPlaces(); }
+$('plCancel').onclick = plClose;
+$('plPhotoBtn').onclick = () => $('plFile').click();
+$('plFile').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { plImg = await createImageBitmap(f, { imageOrientation: 'from-image' }); }
+  catch (x) { plImg = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = URL.createObjectURL(f); }).catch(() => null); }
+  $('plPhotoName').textContent = plImg ? 'photo ready ✓' : 'could not open it';
+};
+$('plSend').onclick = async () => {
+  if (plBusy) return;
+  const n = ascii($('plName').value);
+  if (!n) { toast('Give the place a name first'); return; }
+  if (!plAt) { toast('Tap the map where it is 💕'); $('mapc').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  plBusy = true; $('plSend').disabled = true;
+  const id = newId(), bar = $('plbar');
+  try {
+    await send({ t: 'place', id, n, d: ascii($('plDate').value), k: +$('plKind').value, w: ascii($('plWords').value), m: Math.max(0, plTown), x: plAt[0], y: plAt[1] });
+    if (plImg) {                                   // its photo, made frame-sized like a normal photo
+      bar.style.display = 'block';
+      const c = document.createElement('canvas'); c.width = 480; c.height = 320; const g = c.getContext('2d');
+      const s = Math.max(480 / plImg.width, 320 / plImg.height); g.imageSmoothingQuality = 'high';
+      g.drawImage(plImg, (480 - plImg.width * s) / 2, (320 - plImg.height * s) / 2, plImg.width * s, plImg.height * s);
+      const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', .86));
+      const box = await NF.seal(K.inEnc, K.inMac, new Uint8Array(await blob.arrayBuffer()));
+      await sendPhotoBox(newId(), box, '', '', (p) => { bar.firstChild.style.width = Math.round(5 + p * 95) + '%'; }, { pl: id });
+    }
+    toast('Added to Our Map 💕'); hearts(8); plClose();
+  } catch (e) { toast(e.message || String(e)); }
+  plBusy = false; $('plSend').disabled = false; setTimeout(() => { bar.style.display = 'none'; bar.firstChild.style.width = '0'; }, 600);
+  setTimeout(() => ping(true), 3500);
 };
 
 // ---------------------------------------------------------------- add to home screen
