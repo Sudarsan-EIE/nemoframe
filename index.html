@@ -106,6 +106,29 @@ ol{padding-left:20px;margin:6px 0 12px;line-height:1.6;font-size:14.5px}
 .hint{font-size:12.5px;color:var(--mauve);margin-top:10px;text-align:center}
 .install{display:none}
 [hidden]{display:none!important}
+/* v2.9: two sides - Trishna's and Sakthi's */
+body.as-t .him{display:none!important}
+body:not(.as-t) .her{display:none!important}
+.who{grid-template-columns:1fr 1fr;margin:14px 0 4px}
+.who button{padding:22px 10px}
+.who button span{font-size:38px}
+.who button small{display:block;font:500 12px Poppins,sans-serif;color:var(--mauve);margin-top:2px}
+.dots{display:flex;justify-content:center;gap:14px;margin:18px 0 8px}
+.dots i{width:16px;height:16px;border-radius:50%;background:var(--soft);box-shadow:inset 0 0 0 2px #f2c4d8;transition:transform .15s,background .15s}
+.dots i.on{background:var(--pink);box-shadow:none;transform:scale(1.15)}
+.dots.shake{animation:shake .45s}
+@keyframes shake{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:280px;margin:10px auto 14px}
+.pad button{aspect-ratio:1.25;border:0;border-radius:18px;background:var(--soft);color:var(--plum);font:600 24px Poppins,sans-serif;cursor:pointer}
+.pad button:active{transform:scale(.95);background:#ffe0ec}
+.pad button.k{font-size:18px}
+.lq{background:var(--soft);border-radius:16px;padding:10px;margin-top:10px;position:relative}
+.lq .inp{background:#fff;margin:6px 0}
+.lq .two{display:grid;grid-template-columns:1.1fr 1fr;gap:8px}
+.lq label{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mauve)}
+.lq .x{position:absolute;right:8px;top:8px}
+.lq .q{padding-right:86px}
+body.as-t .duo{grid-template-columns:1fr}
 </style>
 </head>
 <body>
@@ -131,7 +154,39 @@ ol{padding-left:20px;margin:6px 0 12px;line-height:1.6;font-size:14.5px}
   </div>
  </section>
 
+ <section id="who" hidden>
+  <div class="card" style="text-align:center">
+   <h2>Who's here? &#128149;</h2>
+   <div class="hs">This phone remembers it. You can switch at the bottom of the page.</div>
+   <div class="duo who">
+    <button id="whoT"><span>&#127800;</span>Trishna<small>her frame, her photos</small></button>
+    <button id="whoS"><span>&#128153;</span>Sakthi<small>with your PIN</small></button>
+   </div>
+  </div>
+ </section>
+
+ <section id="pin" hidden>
+  <div class="card" style="text-align:center">
+   <h2 id="pinTitle">Sakthi's side</h2>
+   <div class="hs" id="pinSub">Enter your PIN</div>
+   <div class="dots" id="pinDots"><i></i><i></i><i></i><i></i></div>
+   <div class="pad" id="pinPad"></div>
+   <button class="btn ghost" id="pinBack">&larr; Back</button>
+  </div>
+ </section>
+
  <section id="app" hidden>
+  <div class="card her" id="withCard" style="background:linear-gradient(135deg,#fff0f6,#efe6ff)">
+   <h2>&#127800; I'm with my frame</h2>
+   <div class="hs" style="line-height:1.6">Put photos and videos straight onto the frame's SD card, from the frame's own page:</div>
+   <ol style="margin:8px 0 10px">
+    <li>Join the frame's Wi-Fi <b>OurFrame</b> (password <b>iloveyou</b>) - or be on the same home Wi-Fi as the frame.</li>
+    <li>Tap the button below.</li>
+   </ol>
+   <a class="btn" id="withAP" href="http://192.168.4.1/" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">Open my frame &#128444;&#65039;</a>
+   <a class="btn ghost" id="withHome" href="http://ourframe.local/" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;margin-top:8px">On home Wi-Fi: open my frame</a>
+   <div class="hint" id="withHint">On the frame's own Wi-Fi this website cannot reach the internet - that is fine, the frame's page works there.</div>
+  </div>
   <div class="card" id="nethelp" hidden style="background:#fff7e6">
    <h2 style="color:#8a5a00">This phone can't reach the relays</h2>
    <div style="font-size:14px;line-height:1.6;color:#6b4a00">
@@ -144,7 +199,7 @@ ol{padding-left:20px;margin:6px 0 12px;line-height:1.6;font-size:14.5px}
    </div>
    <button class="btn ghost" id="netretry">Try again</button>
   </div>
-  <div class="card">
+  <div class="card him">
    <div class="letter">
     <textarea id="txt" maxlength="180" placeholder="Write a love note..."></textarea>
     <div class="meta"><span id="sig">- your love</span><span id="count">0 / 180</span></div>
@@ -156,7 +211,7 @@ ol{padding-left:20px;margin:6px 0 12px;line-height:1.6;font-size:14.5px}
   </div>
 
   <div class="duo">
-   <button id="burst"><span>&#128149;</span>Heart burst</button>
+   <button id="burst" class="him"><span>&#128149;</span>Heart burst</button>
    <button id="photoBtn"><span>&#128248;</span>Send a photo</button>
   </div>
 
@@ -169,6 +224,22 @@ ol{padding-left:20px;margin:6px 0 12px;line-height:1.6;font-size:14.5px}
    <div class="bar" id="pbar"><div></div></div>
   </div>
 
+  <div class="card him" id="bdayCard" style="background:linear-gradient(135deg,#fff0f6,#ffe6d6)">
+   <div class="row"><h2 style="margin:0">&#127874; Birthday surprise</h2><span class="hs" id="bdaySt">Sakthi's side only</span></div>
+   <div class="hs" style="margin-top:6px">Plays the whole birthday surprise on her frame now (after her birthday it says
+    "Happy Belated Birthday").</div>
+   <button class="btn" id="bdayGo" style="margin-top:10px">&#127874; Play the surprise on her frame</button>
+  </div>
+  <div class="card him" id="lockCard">
+   <div class="row"><h2 style="margin:0">&#128274; Question lock</h2><span class="hs" id="lockSt">Shown when the frame answers</span></div>
+   <div class="hs" style="margin-top:6px">The clock, the photos and the Love Clock stay open. The rest of her frame asks one of these
+    first; after 3 wrong tries the hint shows. Answers are numbers; a date is day, month, year (08 04 2022).</div>
+   <div class="seg" id="lockOn"><button data-v="1" class="on">&#128274; Lock on</button><button data-v="0">Lock off</button></div>
+   <div id="lqList"></div>
+   <button class="again" id="lqAdd" style="margin-top:10px">+ Add a question</button>
+   <button class="btn" id="lqSave" style="margin-top:12px">Save to her frame &#128149;</button>
+   <button class="btn ghost" id="unlockBtn" style="margin-top:8px">&#128275; Unlock her frame now</button>
+  </div>
   <div class="card" id="placesCard">
    <div class="row"><h2 style="margin:0">&#128506;&#65039; Our places</h2><span class="hs" id="plCount">Shown when the frame answers</span></div>
    <div class="seg" id="towns"></div>
@@ -196,7 +267,7 @@ ol{padding-left:20px;margin:6px 0 12px;line-height:1.6;font-size:14.5px}
    <div class="chips" id="themes"><span class="hs">Shown when the frame answers</span></div>
   </div>
 
-  <div class="card">
+  <div class="card him">
    <div class="row"><h2 style="margin:0">Sent</h2><span class="hs">&#10003; sent &middot; &#10003;&#10003; on the frame &middot; &#10084;&#65039; read</span></div>
    <div id="offwarn" class="warn" hidden></div>
    <ul class="hist" id="hist"></ul>
@@ -210,6 +281,7 @@ ol{padding-left:20px;margin:6px 0 12px;line-height:1.6;font-size:14.5px}
   <div class="foot">
    Locked on this phone, unlocked only on the frame.<br>
    Messages travel through two free relays at once (HiveMQ and EMQX): if one is down, the other carries them.<br>
+   <span id="sideTxt"></span> &middot; <button id="switchSide">Switch</button><br>
    <button id="unpair">Unpair this phone</button>
   </div>
  </section>
@@ -291,7 +363,8 @@ async function start() {
   if (!raw || raw.length !== 16) { $('pair').hidden = false; $('app').hidden = true; return; }
   K = await NF.derive(raw);
   K.mqIn = 'nemoframe/' + K.topicIn; K.mqOut = 'nemoframe/' + K.topicOut;
-  $('pair').hidden = true; $('app').hidden = false;
+  $('pair').hidden = true;
+  sideGate();
   if (sessionStorage.getItem('nf.justPaired')) { sessionStorage.removeItem('nf.justPaired'); toast('Paired with the frame 💞', 3200); hearts(10); }
   try { last = JSON.parse(localStorage.getItem('nf.last') || 'null'); } catch (e) { last = null; }
   applyStatus(); renderHist();
@@ -308,7 +381,7 @@ $('pairBtn').onclick = () => {
 };
 $('unpair').onclick = () => {
   if (!confirm('Unpair this phone? You can pair again by scanning the QR code on the frame.')) return;
-  ['nf.key', 'nf.hist', 'nf.last', 'nf.ping'].forEach((k) => localStorage.removeItem(k));
+  ['nf.key', 'nf.hist', 'nf.last', 'nf.ping', 'nf.user', 'nf.sok'].forEach((k) => localStorage.removeItem(k));
   location.reload();
 };
 
@@ -536,6 +609,11 @@ function applyStatus() {
         if (h.state === 'sent' && !h.resent && h.obj && Date.now() - h.t > 180000) { h.resent = true; changed = true; resend(h, true); }
     if (changed) saveHist();
     sub = st.v ? 'Frame v' + st.v : '';
+    if (typeof st.tc === 'number' && st.tc > 0) sub += (sub ? ' · ' : '') + st.tc + ' °C';      // the frame's temperature
+    if (st.bd) $('bdaySt').textContent = 'playing on her frame now 🎂';
+    else if ($('bdaySt').textContent.indexOf('playing') >= 0) $('bdaySt').textContent = 'finished';
+    renderLock(st);
+    if (st.ip) { $('withHome').href = 'http://' + st.ip + '/'; $('withHome').textContent = 'On home Wi-Fi: open my frame (' + st.ip + ')'; }
   }
   const ups = upNames();
   if (!ups.length) { cls = ''; txt = relays.some((r) => r.state === 'connecting') ? 'Connecting...' : "Can't reach the relays"; }
@@ -544,6 +622,7 @@ function applyStatus() {
   pill.querySelector('span').textContent = txt;
   $('subline').textContent = sub;
   renderHist();
+  if (pinWaiting) sideGate();
 }
 function renderThemes(st) {
   const box = $('themes');
@@ -658,6 +737,14 @@ async function control(c, n, label) {
   control(b.dataset.c, 0, b.dataset.c === 'sleep' ? 'Asked the frame to sleep' : 'Asked the frame to wake up');
 });
 $('light').onchange = (e) => control('light', +e.target.value, 'Brightness ' + (+e.target.value + 1));
+// the birthday surprise, started from his side
+$('bdayGo').onclick = async (ev) => {
+  if (!confirm('Play the birthday surprise on her frame now?')) return;
+  $('bdayGo').disabled = true;
+  try { await send({ t: 'ctl', id: newId(), c: 'bday', n: 0 }); toast('Sent 🎂 the surprise starts on her frame'); hearts(10, ev.clientX, ev.clientY); $('bdaySt').textContent = 'sent...'; }
+  catch (e) { toast(e.message); }
+  setTimeout(() => { $('bdayGo').disabled = false; ping(true); }, 4000);
+};
 
 // ---------------------------------------------------------------- photo
 $('photoBtn').onclick = () => $('file').click();
@@ -820,6 +907,124 @@ $('plSend').onclick = async () => {
     toast('Added to Our Map 💕'); hearts(8); plClose();
   } catch (e) { toast(e.message || String(e)); }
   plBusy = false; $('plSend').disabled = false; setTimeout(() => { bar.style.display = 'none'; bar.firstChild.style.width = '0'; }, 600);
+  setTimeout(() => ping(true), 3500);
+};
+
+// ---------------------------------------------------------------- v2.9: two sides - Trishna's and Sakthi's (with a PIN)
+// Sakthi's PIN is kept on the frame as a fingerprint (SHA-256), never as the number itself; every phone paired
+// with the frame checks it against that. The first time, Sakthi makes it here.
+let pinWaiting = false, pinMode = 'enter', pinFirst = '', pinNow = '';
+const user = () => localStorage.getItem('nf.user');
+async function pinHash(pin) {
+  const d = await crypto.subtle.digest('SHA-256', enc.encode('nemoframe-pin:' + pin));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+function showOnly(id) { ['who', 'pin', 'app'].forEach((k) => { $(k).hidden = k !== id; }); }
+function sideGate() {
+  const u = user();
+  pinWaiting = false;
+  if (!u) { showOnly('who'); return; }
+  if (u === 's') {
+    const ph = last && last.st && last.st.ph, ok = localStorage.getItem('nf.sok');
+    if (!ok || (ph && ph !== ok)) {
+      showOnly('pin');
+      if (!last) { pinWaiting = true; pinMode = 'wait'; }
+      else pinMode = ph ? 'enter' : (pinFirst ? 'again' : 'make');
+      pinDraw();
+      return;
+    }
+  }
+  document.body.classList.toggle('as-t', u === 't');
+  $('sideTxt').textContent = u === 't' ? "Trishna's side" : "Sakthi's side";
+  showOnly('app');
+}
+function pinDraw() {
+  const T = { enter: ['Sakthi\'s side', 'Enter your PIN'], make: ['Make your PIN', 'Choose 4 numbers only you know - it keeps your side private'],
+    again: ['Make your PIN', 'Once more, to be sure'], wait: ['Sakthi\'s side', 'Waiting for the frame to answer...'] }[pinMode];
+  $('pinTitle').textContent = T[0]; $('pinSub').textContent = T[1];
+  [...$('pinDots').children].forEach((d, i) => d.classList.toggle('on', i < pinNow.length));
+}
+['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '✓'].forEach((k) => {
+  const b = document.createElement('button'); b.textContent = k; if (k === '⌫' || k === '✓') b.className = 'k';
+  b.onclick = () => pinKey(k); $('pinPad').appendChild(b);
+});
+function pinWrong(msg) {
+  const d = $('pinDots'); d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake');
+  pinNow = ''; pinDraw(); if (msg) toast(msg);
+}
+async function pinKey(k) {
+  if (pinMode === 'wait') { toast('Waiting for the frame to answer first'); return; }
+  if (k === '⌫') { pinNow = pinNow.slice(0, -1); pinDraw(); return; }
+  if (k !== '✓') { if (pinNow.length < 4) pinNow += k; pinDraw(); if (pinNow.length < 4) return; }
+  if (pinNow.length < 4) return;
+  const h = await pinHash(pinNow), ph = last && last.st && last.st.ph;
+  if (pinMode === 'enter') {
+    if (h !== ph) { pinWrong('Not the PIN'); return; }
+    localStorage.setItem('nf.sok', h); pinNow = ''; sideGate(); hearts(8); return;
+  }
+  if (pinMode === 'make') { pinFirst = h; pinNow = ''; pinMode = 'again'; pinDraw(); return; }
+  if (pinMode === 'again') {
+    if (h !== pinFirst) { pinFirst = ''; pinMode = 'make'; pinWrong('They were not the same - once more'); return; }
+    try { await send({ t: 'pin', id: newId(), h }); } catch (e) { toast(e.message); pinWrong(); return; }
+    localStorage.setItem('nf.sok', h); pinFirst = ''; pinNow = '';
+    toast('Your PIN is saved on the frame 💙'); hearts(8); sideGate();
+    setTimeout(() => ping(true), 3000);
+  }
+}
+$('whoT').onclick = () => { localStorage.setItem('nf.user', 't'); sideGate(); hearts(8); };
+$('whoS').onclick = () => { localStorage.setItem('nf.user', 's'); pinNow = ''; sideGate(); };
+$('pinBack').onclick = () => { localStorage.removeItem('nf.user'); pinNow = ''; pinFirst = ''; sideGate(); };
+$('switchSide').onclick = () => { localStorage.removeItem('nf.user'); localStorage.removeItem('nf.sok'); scrollTo(0, 0); sideGate(); };
+
+// ---------------------------------------------------------------- v2.9: the question lock (Sakthi's side)
+let lqDirty = false, lockOn = true;
+function lqRow(q) {
+  const d = document.createElement('div'); d.className = 'lq';
+  d.innerHTML = '<button class="again x">Remove</button><textarea class="inp q" maxlength="70" placeholder="The question" rows="2"></textarea>' +
+    '<div class="two"><input class="inp a" inputmode="numeric" maxlength="14" placeholder="Answer (numbers)"><input class="inp h" maxlength="46" placeholder="Hint (after 3 tries)"></div>' +
+    '<label><input type="checkbox" class="d"> The answer is a date (day month year)</label>';
+  d.querySelector('.q').value = q ? q[0] : ''; d.querySelector('.h').value = q ? q[2] : '';
+  const isDate = q ? !!q[3] : true;
+  d.querySelector('.d').checked = isDate;
+  d.querySelector('.a').value = q ? (isDate && q[1].length === 8 ? q[1].slice(0, 2) + ' ' + q[1].slice(2, 4) + ' ' + q[1].slice(4) : q[1]) : '';
+  d.querySelector('.x').onclick = () => { d.remove(); lqDirty = true; };
+  d.oninput = () => { lqDirty = true; };
+  return d;
+}
+function renderLock(st) {
+  if (!st || st.lk === undefined) return;
+  $('lockSt').textContent = !st.lk ? 'off' : st.lo ? '🔓 open now' : '🔒 locked';
+  if (lqDirty) return;
+  lockOn = !!st.lk;
+  [...$('lockOn').children].forEach((b) => b.classList.toggle('on', (b.dataset.v === '1') === lockOn));
+  const box = $('lqList'), key = JSON.stringify(st.lq || []);
+  if (box.dataset.k === key) return;
+  box.dataset.k = key; box.innerHTML = '';
+  (st.lq || []).forEach((q) => box.appendChild(lqRow(q)));
+}
+[...$('lockOn').children].forEach((b) => b.onclick = () => { lockOn = b.dataset.v === '1'; lqDirty = true;
+  [...$('lockOn').children].forEach((x) => x.classList.toggle('on', x === b)); });
+$('lqAdd').onclick = () => { if ($('lqList').children.length >= 6) { toast('Up to 6 questions'); return; } $('lqList').appendChild(lqRow(null)); lqDirty = true; };
+$('lqSave').onclick = async () => {
+  const q = [];
+  for (const d of $('lqList').children) {
+    const t = ascii(d.querySelector('.q').value), a = d.querySelector('.a').value.replace(/\D/g, ''), h = ascii(d.querySelector('.h').value), dt = d.querySelector('.d').checked;
+    if (!t && !a) continue;
+    if (!t || !a) { toast('Each question needs its answer'); return; }
+    if (dt && a.length !== 8) { toast('"' + t.slice(0, 24) + '": a date is 8 numbers, like 08 04 2022'); return; }
+    if (a.length > 10) { toast('An answer can have up to 10 numbers'); return; }
+    q.push([t, a, h, dt ? 1 : 0]);
+  }
+  if (lockOn && !q.length) { toast('Add at least one question'); return; }
+  $('lqSave').disabled = true;
+  try { await send({ t: 'lock', id: newId(), on: lockOn ? 1 : 0, q }); toast('Saved to her frame 🔒'); hearts(6); lqDirty = false; $('lqList').dataset.k = ''; }
+  catch (e) { toast(e.message); }
+  $('lqSave').disabled = false;
+  setTimeout(() => ping(true), 3500);
+};
+$('unlockBtn').onclick = async (ev) => {
+  try { await send({ t: 'ctl', id: newId(), c: 'unlock', n: 0 }); toast('Her frame opens 🔓 (until it sleeps or 10 minutes alone)', 4200); hearts(8, ev.clientX, ev.clientY); }
+  catch (e) { toast(e.message); }
   setTimeout(() => ping(true), 3500);
 };
 
