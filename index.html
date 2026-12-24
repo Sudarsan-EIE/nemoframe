@@ -296,6 +296,7 @@ body.as-t .duo{grid-template-columns:1fr}
 <div id="toast"></div>
 <input type="file" id="file" accept="image/*" hidden>
 <script src="nfcrypto.js"></script>
+<script src="nfphoto.js"></script>
 <script>
 'use strict';
 const $ = (id) => document.getElementById(id);
@@ -778,22 +779,29 @@ $('file').onchange = async (e) => {
   $('photoCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
 };
 [...$('fit').children].forEach((b) => b.onclick = () => { fit = b.dataset.f; [...$('fit').children].forEach((x) => x.classList.toggle('on', x === b)); drawPhoto(); });
+// v3.2: made exactly for the frame's screen (see nfphoto.js): a clean resize, a light touch of
+// sharpness, and later our own full-colour JPEG - what you see here is what her frame shows
+function fillCrop(iw, ih, W, H) {            // the middle part with the screen's shape (3:2)
+  let sx = 0, sy = 0, sw = iw, sh = ih;
+  if (iw / ih > W / H) { sw = ih * W / H; sx = (iw - sw) / 2; } else { sh = iw * H / W; sy = (ih - sh) / 2; }
+  return [sx, sy, sw, sh];
+}
 function drawPhoto() {
-  const c = $('pv'), g = c.getContext('2d'), W = 480, H = 320;
+  const c = $('pv'), g = c.getContext('2d', { willReadFrequently: true }), W = 480, H = 320;
   const iw = img.width, ih = img.height;
   const mode = fit === 'auto' ? (iw / ih > 1.15 ? 'fill' : 'whole') : fit;
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   if (mode === 'fill') {
-    const s = Math.max(W / iw, H / ih);
-    g.drawImage(img, (W - iw * s) / 2, (H - ih * s) / 2, iw * s, ih * s);
+    const [sx, sy, sw, sh] = fillCrop(iw, ih, W, H);
+    g.drawImage(NFPhoto.sharpen(NFPhoto.resize(img, sx, sy, sw, sh, W, H), NFPhoto.SHARP), 0, 0);
   } else {                                   // the whole photo on a soft, blurred copy of itself
     const t = document.createElement('canvas'); t.width = 24; t.height = 16;
     const s0 = Math.max(24 / iw, 16 / ih);
     t.getContext('2d').drawImage(img, (24 - iw * s0) / 2, (16 - ih * s0) / 2, iw * s0, ih * s0);
     g.drawImage(t, 0, 0, W, H);
     g.fillStyle = 'rgba(40,10,30,.18)'; g.fillRect(0, 0, W, H);
-    const s = Math.min(W / iw, H / ih);
-    g.drawImage(img, (W - iw * s) / 2, (H - ih * s) / 2, iw * s, ih * s);
+    const s = Math.min(W / iw, H / ih), p = NFPhoto.sharpen(NFPhoto.resize(img, 0, 0, iw, ih, iw * s, ih * s), NFPhoto.SHARP);
+    g.drawImage(p, Math.round((W - p.width) / 2), Math.round((H - p.height) / 2));
   }
 }
 // a photo goes in pieces of 6000 letters (three at a time), then the message that names it
@@ -825,8 +833,7 @@ $('sendPhoto').onclick = async () => {
   const h = { id, kind: 'photo', text: x, t: Date.now(), state: 'sending', thumb: th.toDataURL('image/jpeg', .7), obj: { t: 'photo', id, x, f } };
   hist.unshift(h); saveHist(); renderHist();
   try {
-    const blob = await new Promise((ok) => $('pv').toBlob(ok, 'image/jpeg', .86));
-    const box = await NF.seal(K.inEnc, K.inMac, new Uint8Array(await blob.arrayBuffer()));
+    const box = await NF.seal(K.inEnc, K.inMac, NFPhoto.jpeg($('pv'), NFPhoto.QUALITY));   // v3.2: full colour, quality 92
     photoBoxes.set(id, box);
     await sendPhotoBox(id, box, x, f, (p) => { bar.firstChild.style.width = Math.round(5 + p * 95) + '%'; });
     h.state = 'sent';
@@ -913,11 +920,9 @@ $('plSend').onclick = async () => {
     await send({ t: 'place', id, n, d: ascii($('plDate').value), k: +$('plKind').value, w: ascii($('plWords').value), m: Math.max(0, plTown), x: plAt[0], y: plAt[1] });
     if (plImg) {                                   // its photo, made frame-sized like a normal photo
       bar.style.display = 'block';
-      const c = document.createElement('canvas'); c.width = 480; c.height = 320; const g = c.getContext('2d');
-      const s = Math.max(480 / plImg.width, 320 / plImg.height); g.imageSmoothingQuality = 'high';
-      g.drawImage(plImg, (480 - plImg.width * s) / 2, (320 - plImg.height * s) / 2, plImg.width * s, plImg.height * s);
-      const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', .86));
-      const box = await NF.seal(K.inEnc, K.inMac, new Uint8Array(await blob.arrayBuffer()));
+      const [sx, sy, sw, sh] = fillCrop(plImg.width, plImg.height, 480, 320);
+      const c = NFPhoto.sharpen(NFPhoto.resize(plImg, sx, sy, sw, sh, 480, 320), NFPhoto.SHARP);   // v3.2: same care as photos
+      const box = await NF.seal(K.inEnc, K.inMac, NFPhoto.jpeg(c, NFPhoto.QUALITY));
       await sendPhotoBox(newId(), box, '', '', (p) => { bar.firstChild.style.width = Math.round(5 + p * 95) + '%'; }, { pl: id });
     }
     toast('Added to Our Map 💕'); hearts(8); plClose();
