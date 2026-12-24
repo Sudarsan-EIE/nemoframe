@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- I Love You di Nemo chellame -->
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -135,7 +136,7 @@ body.as-t .duo{grid-template-columns:1fr}
 <div class="sky" id="sky"></div>
 <main class="wrap">
  <header>
-  <h1>Our Frame <b>&#9829;</b></h1>
+  <h1>Our Frame <b id="tHeart" style="cursor:pointer">&#9829;</b></h1>
   <div class="pill" id="pill"><i></i><span>Not paired yet</span></div>
   <div class="sub" id="subline"></div>
  </header>
@@ -185,6 +186,10 @@ body.as-t .duo{grid-template-columns:1fr}
    </ol>
    <a class="btn" id="withAP" href="http://192.168.4.1/" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">Open my frame &#128444;&#65039;</a>
    <a class="btn ghost" id="withHome" href="http://ourframe.local/" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;margin-top:8px">On home Wi-Fi: open my frame</a>
+   <div id="apRest" hidden style="margin-top:10px">
+    <div class="hint">The frame's own Wi-Fi <b>OurFrame</b> is resting now (it saves power while home Wi-Fi works). Use the home Wi-Fi button, or wake it:</div>
+    <button class="btn ghost" id="apWake" style="margin-top:6px">&#128246; Turn on the frame's Wi-Fi (30 minutes)</button>
+   </div>
    <div class="hint" id="withHint">On the frame's own Wi-Fi this website cannot reach the internet - that is fine, the frame's page works there.</div>
   </div>
   <div class="card" id="nethelp" hidden style="background:#fff7e6">
@@ -261,6 +266,8 @@ body.as-t .duo{grid-template-columns:1fr}
   <div class="card">
    <div class="row"><h2 style="margin:0">The frame</h2><span class="hs" id="unread"></span></div>
    <div class="seg" id="sleepSeg"><button data-c="wake">&#9728;&#65039; Wake up</button><button data-c="sleep">&#127769; Sleep</button></div>
+   <div class="lbl">Power saving <span class="hs">- just the photos, cooler</span></div>
+   <div class="seg" id="ecoSeg"><button data-n="0">&#10024; Everything</button><button data-n="1">&#127807; Just the photos</button></div>
    <div class="lbl">Brightness</div>
    <input type="range" id="light" min="0" max="5" step="1" value="3">
    <div class="lbl">Theme</div>
@@ -609,7 +616,10 @@ function applyStatus() {
         if (h.state === 'sent' && !h.resent && h.obj && Date.now() - h.t > 180000) { h.resent = true; changed = true; resend(h, true); }
     if (changed) saveHist();
     sub = st.v ? 'Frame v' + st.v : '';
-    if (typeof st.tc === 'number' && st.tc > 0) sub += (sub ? ' · ' : '') + st.tc + ' °C';      // the frame's temperature
+    if (typeof st.tc === 'number' && st.tc > 0) sub += (sub ? ' · ' : '') + st.tc + ' °C' + (st.tx > st.tc ? ' (today up to ' + st.tx + ')' : '');   // the frame's temperature (v3.1: and the highest today)
+    if (st.eco) sub += (sub ? ' · ' : '') + 'power saving';
+    [...$('ecoSeg').children].forEach((b) => b.classList.toggle('on', +b.dataset.n === (st.eco ? 1 : 0)));
+    $('apRest').hidden = st.ap !== 0;
     if (st.bd) $('bdaySt').textContent = 'playing on her frame now 🎂';
     else if ($('bdaySt').textContent.indexOf('playing') >= 0) $('bdaySt').textContent = 'finished';
     renderLock(st);
@@ -737,6 +747,12 @@ async function control(c, n, label) {
   control(b.dataset.c, 0, b.dataset.c === 'sleep' ? 'Asked the frame to sleep' : 'Asked the frame to wake up');
 });
 $('light').onchange = (e) => control('light', +e.target.value, 'Brightness ' + (+e.target.value + 1));
+// v3.1: power saving (just the photos) and waking the frame's own Wi-Fi
+[...$('ecoSeg').children].forEach((b) => b.onclick = () => {
+  [...$('ecoSeg').children].forEach((x) => x.classList.toggle('on', x === b));
+  control('eco', +b.dataset.n, +b.dataset.n ? 'Power saving on - just the photos' : 'Power saving off');
+});
+$('apWake').onclick = () => control('ap', 0, "The frame's Wi-Fi OurFrame is on for 30 minutes");
 // the birthday surprise, started from his side
 $('bdayGo').onclick = async (ev) => {
   if (!confirm('Play the birthday surprise on her frame now?')) return;
@@ -1027,6 +1043,18 @@ $('unlockBtn').onclick = async (ev) => {
   catch (e) { toast(e.message); }
   setTimeout(() => ping(true), 3500);
 };
+
+// ---------------------------------------------------------------- shh: five quick taps on the title's heart
+(() => {
+  let taps = [];
+  $('tHeart').addEventListener('click', (ev) => {
+    const t = Date.now();
+    taps = taps.filter((x) => t - x < 3000); taps.push(t);
+    $('tHeart').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 260 });
+    if (taps.length >= 5) { taps = []; toast('I Love You di Nemo chellame 💗', 4500); hearts(26, ev.clientX, ev.clientY); }
+  });
+  console.log('%cI Love You di Nemo chellame 💗', 'color:#ff5c96;font:700 20px Caveat,cursive');
+})();
 
 // ---------------------------------------------------------------- add to home screen
 let installEvt = null;
