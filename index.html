@@ -236,10 +236,19 @@ body.as-t .duo{grid-template-columns:1fr}
    <button class="btn" id="bdayGo" style="margin-top:10px">&#127874; Play the surprise on her frame</button>
   </div>
   <div class="card him" id="lockCard">
-   <div class="row"><h2 style="margin:0">&#128274; Question lock</h2><span class="hs" id="lockSt">Shown when the frame answers</span></div>
-   <div class="hs" style="margin-top:6px">The clock, the photos and the Love Clock stay open. The rest of her frame asks one of these
-    first; after 3 wrong tries the hint shows. Answers are numbers; a date is day, month, year (08 04 2022).</div>
+   <div class="row"><h2 style="margin:0">&#128274; Her frame's lock</h2><span class="hs" id="lockSt">Shown when the frame answers</span></div>
+   <div class="hs" style="margin-top:6px">Like a computer: the whole frame locks and opens with a password of 4 to 10 numbers.
+    It locks with the padlock on her home screen, by itself after a while alone, when it sleeps and when it starts.
+    The lock screen shows one of her photos with the time. She can change the password on the frame (Settings &gt; Lock).</div>
    <div class="seg" id="lockOn"><button data-v="1" class="on">&#128274; Lock on</button><button data-v="0">Lock off</button></div>
+   <div class="lq"><div class="two" style="margin-top:10px">
+    <input id="lockPw" class="inp" inputmode="numeric" maxlength="10" placeholder="New password (numbers)" autocomplete="off">
+    <select id="lockAfter" class="inp"><option value="0">Locks after 2 min</option><option value="1">after 5 min</option>
+     <option value="2">after 10 min</option><option value="3">after 30 min</option><option value="4">only by hand</option></select></div></div>
+   <div class="hs" id="lockPwSt" style="margin-top:6px"></div>
+   <div class="row" style="margin-top:14px"><b>Forgot-password questions</b></div>
+   <div class="hs">"Forgot your password?" on her frame asks one of these; answered right, she chooses a new password.
+    After 3 wrong tries the hint shows. Answers are numbers; a date is day, month, year (08 04 2022).</div>
    <div id="lqList"></div>
    <button class="again" id="lqAdd" style="margin-top:10px">+ Add a question</button>
    <button class="btn" id="lqSave" style="margin-top:12px">Save to her frame &#128149;</button>
@@ -1012,11 +1021,15 @@ function lqRow(q) {
   d.oninput = () => { lqDirty = true; };
   return d;
 }
+let lockHasPw = false;
 function renderLock(st) {
   if (!st || st.lk === undefined) return;
-  $('lockSt').textContent = !st.lk ? 'off' : st.lo ? '🔓 open now' : '🔒 locked';
+  lockHasPw = !!st.lp;
+  $('lockSt').textContent = !st.lk ? (st.lp === 0 ? 'off - no password yet' : 'off') : st.lo ? '🔓 open now' : '🔒 locked';
+  $('lockPwSt').textContent = st.lp === undefined ? '' : st.lp ? 'A password is set. Type a new one only to change it.' : 'No password yet: choose one to turn the lock on.';
   if (lqDirty) return;
   lockOn = !!st.lk;
+  if (st.la !== undefined) $('lockAfter').value = String(st.la);
   [...$('lockOn').children].forEach((b) => b.classList.toggle('on', (b.dataset.v === '1') === lockOn));
   const box = $('lqList'), key = JSON.stringify(st.lq || []);
   if (box.dataset.k === key) return;
@@ -1025,6 +1038,8 @@ function renderLock(st) {
 }
 [...$('lockOn').children].forEach((b) => b.onclick = () => { lockOn = b.dataset.v === '1'; lqDirty = true;
   [...$('lockOn').children].forEach((x) => x.classList.toggle('on', x === b)); });
+$('lockPw').oninput = () => { lqDirty = true; $('lockPw').value = $('lockPw').value.replace(/\D/g, '').slice(0, 10); };
+$('lockAfter').onchange = () => { lqDirty = true; };
 $('lqAdd').onclick = () => { if ($('lqList').children.length >= 6) { toast('Up to 6 questions'); return; } $('lqList').appendChild(lqRow(null)); lqDirty = true; };
 $('lqSave').onclick = async () => {
   const q = [];
@@ -1036,15 +1051,20 @@ $('lqSave').onclick = async () => {
     if (a.length > 10) { toast('An answer can have up to 10 numbers'); return; }
     q.push([t, a, h, dt ? 1 : 0]);
   }
-  if (lockOn && !q.length) { toast('Add at least one question'); return; }
+  const pw = $('lockPw').value.replace(/\D/g, '');
+  if (pw && (pw.length < 4 || pw.length > 10)) { toast('A password is 4 to 10 numbers'); return; }
+  if (lockOn && !pw && !lockHasPw) { toast('Choose a password first (4 to 10 numbers)'); return; }
+  if (!q.length) { toast('Add at least one question (for a forgotten password)'); return; }
   $('lqSave').disabled = true;
-  try { await send({ t: 'lock', id: newId(), on: lockOn ? 1 : 0, q }); toast('Saved to her frame 🔒'); hearts(6); lqDirty = false; $('lqList').dataset.k = ''; }
+  const msg = { t: 'lock', id: newId(), on: lockOn ? 1 : 0, q, la: +$('lockAfter').value };
+  if (pw) msg.pw = pw;
+  try { await send(msg); toast(pw ? 'Saved - her frame has the new password 🔒' : 'Saved to her frame 🔒'); hearts(6); lqDirty = false; $('lqList').dataset.k = ''; $('lockPw').value = ''; }
   catch (e) { toast(e.message); }
   $('lqSave').disabled = false;
   setTimeout(() => ping(true), 3500);
 };
 $('unlockBtn').onclick = async (ev) => {
-  try { await send({ t: 'ctl', id: newId(), c: 'unlock', n: 0 }); toast('Her frame opens 🔓 (until it sleeps or 10 minutes alone)', 4200); hearts(8, ev.clientX, ev.clientY); }
+  try { await send({ t: 'ctl', id: newId(), c: 'unlock', n: 0 }); toast('Her frame opens 🔓 (until it locks again)', 4200); hearts(8, ev.clientX, ev.clientY); }
   catch (e) { toast(e.message); }
   setTimeout(() => ping(true), 3500);
 };
